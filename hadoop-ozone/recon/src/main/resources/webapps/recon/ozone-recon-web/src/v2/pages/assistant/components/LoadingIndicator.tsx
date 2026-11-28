@@ -18,23 +18,32 @@
 
 import React, { useMemo } from 'react';
 import ReconAIMark from './ReconAIMark';
-import { LOADING_STAGES } from '@/v2/constants/chatbot.constants';
+import { CODE_MODE_STEP_TEXT, LOADING_STAGES } from '@/v2/constants/chatbot.constants';
+import { CodeModeStep } from '@/v2/types/chatbot.types';
 
 interface LoadingIndicatorProps {
   elapsedSeconds: number;
+  codeProgress?: { step: CodeModeStep; calls: number };
 }
 
-const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({ elapsedSeconds }) => {
-  const isLong = elapsedSeconds > 60;
+const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({ elapsedSeconds, codeProgress }) => {
+  // Code Mode runs several requests, each with its own timeout, so the single-request warning does not apply.
+  const isLong = !codeProgress && elapsedSeconds > 60;
 
   const currentStageText = useMemo(() => {
+    if (codeProgress) {
+      const text = CODE_MODE_STEP_TEXT[codeProgress.step];
+      return codeProgress.step === 'running' && codeProgress.calls > 0
+        ? `${text} (${codeProgress.calls} tool ${codeProgress.calls === 1 ? 'call' : 'calls'})`
+        : text;
+    }
     for (const stage of LOADING_STAGES) {
       if (elapsedSeconds <= stage.maxSeconds) {
         return stage.text;
       }
     }
     return LOADING_STAGES[LOADING_STAGES.length - 1].text;
-  }, [elapsedSeconds]);
+  }, [elapsedSeconds, codeProgress]);
 
   return (
     <div className="message-bubble-wrapper assistant-message loading-bubble">

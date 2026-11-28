@@ -49,4 +49,21 @@ public class TestReconApiAllowlist {
     assertFalse(catalog.isRegistered("api_v1_keys2"));
     assertFalse(catalog.isRegistered("/api/v1/clusterState")); // old path format should be rejected
   }
+
+  @Test
+  public void testNeverTierRoutesAreNotRegistered() {
+    // Mutating or proxying Recon routes (API_INVENTORY "never" tier) must not become tools.
+    for (String tool : new String[] {
+        "api_v1_datanodes_remove",
+        "api_v1_triggerdbsync_om",
+        "api_v1_triggerdbsync_om_reinit",
+        "api_v1_triggerdbsync_scm_snapshot",
+        "api_v1_triggerdbsync_scm_snapshot_cancel",
+        "api_v1_metrics",
+        "api_v1_storageDistribution_download",
+        "api_v1_containers_unhealthy_export_download",
+        "api_v1_snapshotTrappedBytes"}) {
+      assertFalse(catalog.isRegistered(tool), tool);
+    }
+  }
 }

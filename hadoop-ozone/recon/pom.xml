@@ -516,6 +516,10 @@
             <phase>process-resources</phase>
             <configuration>
               <outputDirectory>${project.build.outputDirectory}/webapps/recon</outputDirectory>
+              <nonFilteredFileExtensions>
+                <!-- Code Mode's QuickJS WebAssembly module must be copied byte for byte. -->
+                <nonFilteredFileExtension>wasm</nonFilteredFileExtension>
+              </nonFilteredFileExtensions>
               <resources>
                 <resource>
                   <directory>${basedir}/src/main/resources/webapps/recon/ozone-recon-web/build</directory>

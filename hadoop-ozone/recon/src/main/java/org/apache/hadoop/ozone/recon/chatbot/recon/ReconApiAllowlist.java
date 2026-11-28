@@ -41,6 +41,7 @@ public class ReconApiAllowlist {
       "api_v1_containers_mismatch",
       "api_v1_containers_mismatch_deleted",
       "api_v1_containers_quasiClosed",
+      "api_v1_containers_keys",
       "api_v1_containers_unhealthy_export",
       "api_v1_keys_open",
       "api_v1_keys_open_summary",

@@ -29,6 +29,9 @@ const OMDBInsights = lazy(() => import('@/v2/pages/insights/omInsights'));
 const Capacity = lazy(() => import('@/v2/pages/capacity/capacity'));
 const Heatmap = lazy(() => import('@/v2/pages/heatmap/heatmap'));
 const Assistant = lazy(() => import('@/v2/pages/assistant/assistant'));
+const CodeModeSpike = import.meta.env.VITE_CODE_MODE_SPIKE === 'true'
+  ? lazy(() => import('@/v2/pages/assistant/codeMode/spike/CodeModeSpike'))
+  : undefined;
 
 
 export const routesV2 = [
@@ -79,5 +82,9 @@ export const routesV2 = [
   {
     path: '/Assistant',
     component: Assistant
-  }
+  },
+  ...(CodeModeSpike ? [{
+    path: '/CodeModeSpike',
+    component: CodeModeSpike
+  }] : [])
 ];

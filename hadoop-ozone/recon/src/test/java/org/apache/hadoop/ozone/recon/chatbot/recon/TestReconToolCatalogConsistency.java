@@ -19,11 +19,18 @@ package org.apache.hadoop.ozone.recon.chatbot.recon;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.apache.hadoop.ozone.recon.api.BucketEndpoint;
 import org.apache.hadoop.ozone.recon.api.ClusterStateEndpoint;
@@ -35,6 +42,7 @@ import org.apache.hadoop.ozone.recon.api.PipelineEndpoint;
 import org.apache.hadoop.ozone.recon.api.TaskStatusService;
 import org.apache.hadoop.ozone.recon.api.UtilizationEndpoint;
 import org.apache.hadoop.ozone.recon.api.VolumeEndpoint;
+import org.apache.hadoop.ozone.recon.chatbot.agent.ChatbotUtils;
 import org.apache.hadoop.ozone.recon.chatbot.agent.LlmToolSpecFactory;
 import org.apache.hadoop.ozone.recon.chatbot.llm.LLMClient.ToolSpec;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,5 +106,55 @@ public class TestReconToolCatalogConsistency {
       assertDoesNotThrow(() -> router.route(name, Collections.emptyMap()),
           "Tool '" + name + "' has no in-process route in ReconEndpointRouter");
     }
+  }
+
+  @Test
+  public void testCursorToolsAreAllowlistedAndRoutable() {
+    assertFalse(ReconToolCursors.toolNames().contains("api_v1_containers_unhealthy_export"));
+    for (String name : ReconToolCursors.toolNames()) {
+      assertTrue(allowlist.isRegistered(name), name);
+      assertDoesNotThrow(() -> router.route(name, Collections.emptyMap()), name);
+    }
+  }
+
+  @Test
+  public void testCodeModeTypesCoverEveryToolExceptExport() {
+    String types = ChatbotUtils.loadResourceFromClasspath("chatbot/recon-code-mode-api.d.ts");
+    Set<String> declared = new HashSet<>();
+    Matcher entry = Pattern.compile("^  (api_v1_\\w+):", Pattern.MULTILINE).matcher(types);
+    while (entry.find()) {
+      declared.add(entry.group(1));
+    }
+    Set<String> expected = new HashSet<>(toolSpecNames);
+    expected.remove("api_v1_containers_unhealthy_export");
+    assertEquals(expected, declared,
+        "recon-code-mode-api.d.ts and LlmToolSpecFactory tool names have drifted out of sync");
+  }
+
+  @Test
+  public void testNoToolOffersOffsetPaging() {
+    // Recon listing APIs page by cursor only; there is no offset or page-number API to expose.
+    for (ToolSpec spec : new LlmToolSpecFactory().getToolSpecs()) {
+      for (String param : spec.getParametersSchema().keySet()) {
+        assertFalse(param.equalsIgnoreCase("offset") || param.equalsIgnoreCase("page")
+            || param.equalsIgnoreCase("pageNumber"), spec.getName() + " has paging param " + param);
+      }
+    }
+  }
+
+  @Test
+  public void testRequiredToolParameters() {
+    Map<String, List<String>> required = new HashMap<>();
+    for (ToolSpec spec : new LlmToolSpecFactory().getToolSpecs()) {
+      required.put(spec.getName(), spec.getRequired());
+    }
+    assertEquals(Collections.singletonList("startPrefix"), required.get("api_v1_keys_listKeys"));
+    assertEquals(Collections.singletonList("state"),
+        required.get("api_v1_containers_unhealthy_state"));
+    for (String name : new String[] {"api_v1_namespace_summary", "api_v1_namespace_usage",
+        "api_v1_namespace_quota", "api_v1_namespace_dist"}) {
+      assertEquals(Collections.singletonList("path"), required.get(name), name);
+    }
+    assertTrue(required.get("api_v1_clusterState").isEmpty());
   }
 }

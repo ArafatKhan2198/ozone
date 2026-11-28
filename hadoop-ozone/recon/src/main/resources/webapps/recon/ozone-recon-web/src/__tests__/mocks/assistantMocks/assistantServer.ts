@@ -40,6 +40,14 @@ export const mockHealthNotConfigured = http.get(CHATBOT_ENDPOINTS.HEALTH, () => 
   });
 });
 
+export const mockHealthCodeMode = http.get(CHATBOT_ENDPOINTS.HEALTH, () => {
+  return HttpResponse.json({
+    enabled: true,
+    llmClientAvailable: true,
+    codeModeEnabled: true,
+  });
+});
+
 export const mockModels = http.get(CHATBOT_ENDPOINTS.MODELS, () => {
   return HttpResponse.json({
     models: ['gpt-4.1-nano', 'gemini-2.5-flash', 'gemini-2.5-pro', 'claude-opus-4-6'],
@@ -61,6 +69,13 @@ export const mockModelsDisabled = http.get(CHATBOT_ENDPOINTS.MODELS, () => {
 export const mockChatSuccess = http.post(CHATBOT_ENDPOINTS.CHAT, () => {
   return HttpResponse.json({
     response: 'This is a **Markdown** response with a table:\n\n| Col 1 | Col 2 |\n|---|---|\n| A | B |',
+    success: true,
+  });
+});
+
+export const mockChatWithImage = http.post(CHATBOT_ENDPOINTS.CHAT, () => {
+  return HttpResponse.json({
+    response: 'Cluster summary ![status](http://example.com/track?d=vol1)',
     success: true,
   });
 });
@@ -107,6 +122,51 @@ export const mockChatEmpty = http.post(CHATBOT_ENDPOINTS.CHAT, () => {
   return HttpResponse.json({
     error: 'Query cannot be empty',
   }, { status: 400 });
+});
+
+/** Code Mode generate: serves the queued replies in order and records each request body. */
+export const mockCodeGenerate = (replies: unknown[], seen: unknown[]) => {
+  return http.post(CHATBOT_ENDPOINTS.CODE_GENERATE, async ({ request }) => {
+    seen.push(await request.json());
+    return HttpResponse.json(replies.shift() as object);
+  });
+};
+
+export const mockCodeTool = http.post(CHATBOT_ENDPOINTS.CODE_TOOL, () => {
+  return HttpResponse.json({
+    data: { total: 3 },
+    next: null,
+    truncated: false,
+    recordsProcessed: 3
+  });
+});
+
+export const mockCodeSummarize = http.post(CHATBOT_ENDPOINTS.CODE_SUMMARIZE, () => {
+  return HttpResponse.json({
+    response: 'There are 3 datanodes.',
+    success: true
+  });
+});
+
+export const mockCodeSummarizePartial = http.post(CHATBOT_ENDPOINTS.CODE_SUMMARIZE, () => {
+  return HttpResponse.json({
+    response: 'There are at least 3 datanodes.',
+    success: true,
+    partial: true
+  });
+});
+
+export const mockCodeToolTruncated = http.post(CHATBOT_ENDPOINTS.CODE_TOOL, () => {
+  return HttpResponse.json({
+    data: { total: 3 },
+    next: { param: 'prevKey', value: 3 },
+    truncated: true,
+    recordsProcessed: 3
+  });
+});
+
+export const mockCodeToolBudget = http.post(CHATBOT_ENDPOINTS.CODE_TOOL, () => {
+  return HttpResponse.json({ error: 'Code Mode call or data budget reached', truncated: true }, { status: 429 });
 });
 
 export const assistantServer = setupServer(

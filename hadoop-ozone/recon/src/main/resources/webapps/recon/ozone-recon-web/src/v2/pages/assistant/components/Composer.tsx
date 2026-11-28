@@ -22,9 +22,10 @@ import { SendOutlined, StopOutlined } from '@ant-design/icons';
 import ModelPicker from './ModelPicker';
 
 interface ComposerProps {
-  onSend: (query: string, model?: string, provider?: string) => void;
+  onSend: (query: string, model?: string, provider?: string, codeMode?: boolean) => void;
   onCancel: () => void;
   isInFlight: boolean;
+  codeModeEnabled?: boolean;
   models: string[];
   currentQuery: string;
   setCurrentQuery: (q: string) => void;
@@ -34,6 +35,7 @@ const Composer: React.FC<ComposerProps> = ({
   onSend, 
   onCancel, 
   isInFlight, 
+  codeModeEnabled = false,
   models,
   currentQuery,
   setCurrentQuery
@@ -49,7 +51,7 @@ const Composer: React.FC<ComposerProps> = ({
 
   const handleSend = () => {
     if (currentQuery.trim() && !isInFlight) {
-      onSend(currentQuery, selectedModel, selectedProvider);
+      onSend(currentQuery, selectedModel, selectedProvider, codeModeEnabled);
     }
   };
 

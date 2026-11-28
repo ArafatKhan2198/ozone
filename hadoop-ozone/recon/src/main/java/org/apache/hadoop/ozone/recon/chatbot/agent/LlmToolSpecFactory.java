@@ -24,6 +24,7 @@ import static org.apache.hadoop.ozone.recon.ReconConstants.RECON_NAMESPACE_USAGE
 import static org.apache.hadoop.ozone.recon.ReconConstants.RECON_OPEN_KEY_INCLUDE_FSO;
 import static org.apache.hadoop.ozone.recon.ReconConstants.RECON_OPEN_KEY_INCLUDE_NON_FSO;
 import static org.apache.hadoop.ozone.recon.ReconConstants.RECON_QUERY_BUCKET;
+import static org.apache.hadoop.ozone.recon.ReconConstants.RECON_QUERY_CONTAINER_ID;
 import static org.apache.hadoop.ozone.recon.ReconConstants.RECON_QUERY_CONTAINER_SIZE;
 import static org.apache.hadoop.ozone.recon.ReconConstants.RECON_QUERY_CONTAINER_STATE;
 import static org.apache.hadoop.ozone.recon.ReconConstants.RECON_QUERY_CREATION_DATE;
@@ -125,7 +126,7 @@ public class LlmToolSpecFactory {
             + "UNDER_REPLICATED, OVER_REPLICATED, MIS_REPLICATED. Use for targeted questions "
             + "like 'show under-replicated containers' or 'list missing containers'. "
             + "Prefer api_v1_containers_unhealthy when the user wants all unhealthy types combined.",
-        unhealthyStateParams));
+        unhealthyStateParams, Collections.singletonList(RECON_QUERY_CONTAINER_STATE)));
 
     specs.add(createSpec("api_v1_containers_deleted",
         "Containers deleted in SCM (removed from active service). Use when the user asks about "
@@ -149,6 +150,14 @@ public class LlmToolSpecFactory {
         "Quasi-closed containers (transitional closure state). Use only when the user "
             + "explicitly mentions quasi-closed containers.",
         paramMap(RECON_QUERY_LIMIT, "integer", RECON_QUERY_MIN_CONTAINER_ID, "integer")));
+
+    specs.add(createSpec("api_v1_containers_keys",
+        "Keys that have blocks in one container (container-to-key mapping). Required: containerId. "
+            + "Returns each key's volume, bucket, key name, full path, size, versions and the block ids "
+            + "in that container, plus totalCount (all keys in the container). Use for 'which keys are "
+            + "in container N' or 'what data is affected by missing container N'.",
+        paramMap(RECON_QUERY_CONTAINER_ID, "integer", RECON_QUERY_LIMIT, "integer"),
+        Collections.singletonList(RECON_QUERY_CONTAINER_ID)));
 
     specs.add(createSpec("api_v1_containers_unhealthy_export",
         "List/export jobs for unhealthy container data exports. Use when the user asks about "
@@ -214,7 +223,7 @@ public class LlmToolSpecFactory {
             + "('list files in bucket', 'large keys', 'EC keys'). Do NOT use for disk-usage totals "
             + "(api_v1_namespace_usage), open/uncommitted keys (api_v1_keys_open), or namespace "
             + "counts without listing keys (api_v1_namespace_summary).",
-        listKeysParams));
+        listKeysParams, Collections.singletonList(RECON_QUERY_START_PREFIX)));
 
   }
 
@@ -250,11 +259,12 @@ public class LlmToolSpecFactory {
         paramMap(RECON_QUERY_CONTAINER_SIZE, "integer")));
 
     Map<String, Object> nsParams = paramMap(RECON_ENTITY_PATH, "string");
+    List<String> pathRequired = Collections.singletonList(RECON_ENTITY_PATH);
     specs.add(createSpec("api_v1_namespace_summary",
         "Namespace metadata summary for a path (counts, quotas overview without full usage math). "
             + "Use for 'what is under this path' summary. For disk usage totals prefer "
             + "api_v1_namespace_usage; for listing files prefer api_v1_keys_listKeys.",
-        nsParams));
+        nsParams, pathRequired));
 
     specs.add(createSpec("api_v1_namespace_usage",
         "Disk usage (du-style totals) for a path with optional sub-path breakdown. Use when "
@@ -262,18 +272,20 @@ public class LlmToolSpecFactory {
             + "individual files (api_v1_keys_listKeys). Set path to /volume, /volume/bucket, "
             + "or deeper. Optional files/replica/sortSubPaths flags control breakdown detail.",
         paramMap(RECON_ENTITY_PATH, "string", RECON_NAMESPACE_USAGE_FILES, "boolean",
-            RECON_NAMESPACE_USAGE_REPLICA, "boolean", RECON_NAMESPACE_USAGE_SORT_SUB_PATHS, "boolean")));
+            RECON_NAMESPACE_USAGE_REPLICA, "boolean",
+            RECON_NAMESPACE_USAGE_SORT_SUB_PATHS, "boolean"),
+        pathRequired));
 
     specs.add(createSpec("api_v1_namespace_quota",
         "Quota usage for a namespace path (volume/bucket/key quota consumption). Use when the "
             + "user asks about quota limits or quota usage — not general disk usage "
             + "(api_v1_namespace_usage).",
-        nsParams));
+        nsParams, pathRequired));
 
     specs.add(createSpec("api_v1_namespace_dist",
         "File size distribution under a namespace path. Use for size histogram / distribution "
             + "questions at a path — not for listing keys.",
-        nsParams));
+        nsParams, pathRequired));
 
   }
 
@@ -286,9 +298,14 @@ public class LlmToolSpecFactory {
   }
 
   private ToolSpec createSpec(String name, String description, Map<String, Object> params) {
+    return createSpec(name, description, params, Collections.emptyList());
+  }
+
+  private ToolSpec createSpec(String name, String description, Map<String, Object> params,
+                              List<String> required) {
     if (params == null) {
       params = new HashMap<>();
     }
-    return new ToolSpec(name, description, params);
+    return new ToolSpec(name, description, params, required);
   }
 }

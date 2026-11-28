@@ -18,7 +18,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import MessageBubble from './MessageBubble';
-import { ChatMessage } from '@/v2/types/chatbot.types';
+import { ChatMessage, CodeModeStep } from '@/v2/types/chatbot.types';
 import LoadingIndicator from './LoadingIndicator';
 import { Button } from 'antd';
 import ReconAIMark from './ReconAIMark';
@@ -27,6 +27,7 @@ interface MessageListProps {
   messages: ChatMessage[];
   isInFlight: boolean;
   elapsedSeconds: number;
+  codeProgress?: { step: CodeModeStep; calls: number };
   errorBubble: string | null;
   onRetry: () => void;
   onRegenerate: (index: number) => void;
@@ -36,6 +37,7 @@ const MessageList: React.FC<MessageListProps> = ({
   messages, 
   isInFlight, 
   elapsedSeconds, 
+  codeProgress,
   errorBubble,
   onRetry,
   onRegenerate
@@ -57,7 +59,7 @@ const MessageList: React.FC<MessageListProps> = ({
       ))}
       
       {isInFlight && (
-        <LoadingIndicator elapsedSeconds={elapsedSeconds} />
+        <LoadingIndicator elapsedSeconds={elapsedSeconds} codeProgress={codeProgress} />
       )}
       
       {errorBubble && (

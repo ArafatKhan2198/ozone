@@ -33,7 +33,8 @@ import org.apache.hadoop.ozone.recon.chatbot.agent.ChatbotUtils;
  *
  * <p>Every chatbot-initiated Recon API call passes through {@link #execute}, which:
  * <ol>
- *   <li>Strips {@code prevKey} — the chatbot never paginates.</li>
+ *   <li>Under {@link QueryPolicy#STANDARD}, strips {@code prevKey}. Under {@link QueryPolicy#CODE},
+ *       keeps it only for tools in {@link ReconToolCursors} and checks the cursor first.</li>
  *   <li>Clamps {@code limit} to at most {@link #MAX_RECORDS_PER_CALL} — this is not a
  *       search engine and returning unbounded data would exhaust memory and LLM context.</li>
  *   <li>Delegates to {@link ReconEndpointRouter} for the actual in-process call.</li>
@@ -54,6 +55,12 @@ public class ReconQueryExecutor {
    */
   public static final int MAX_RECORDS_PER_CALL = 1000;
 
+  /**
+   * Per-call cap under {@link QueryPolicy#CODE}. The pages go to a program, not to the LLM, so they
+   * can be larger; fewer calls are needed to read a large listing.
+   */
+  public static final int MAX_RECORDS_PER_CODE_CALL = 5000;
+
   private final ReconEndpointRouter router;
 
   @Inject
@@ -71,15 +78,24 @@ public class ReconQueryExecutor {
    */
   public ReconQueryResult execute(String toolName, Map<String, String> parameters)
       throws IOException {
+    return execute(toolName, parameters, QueryPolicy.STANDARD);
+  }
+
+  /**
+   * Same as {@link #execute(String, Map)} with an explicit cursor policy.
+   * {@link QueryPolicy#STANDARD} is what the assistant uses today.
+   */
+  public ReconQueryResult execute(String toolName, Map<String, String> parameters,
+                                  QueryPolicy policy) throws IOException {
     Map<String, String> params = new HashMap<>(
         parameters == null ? Collections.emptyMap() : parameters);
-    // The chatbot never auto-paginates; always strip any cursor the LLM may have included.
-    params.remove(ReconConstants.RECON_QUERY_PREVKEY);
+    applyCursorPolicy(toolName, params, policy == null ? QueryPolicy.STANDARD : policy);
 
-    // Clamp the limit to MAX_RECORDS_PER_CALL. The router receives this pre-validated value.
+    // Clamp the limit to the per-call cap. The router receives this pre-validated value.
+    int cap = policy == QueryPolicy.CODE ? MAX_RECORDS_PER_CODE_CALL : MAX_RECORDS_PER_CALL;
     int requested = ChatbotUtils.parsePositiveInt(
-        params.get(ReconConstants.RECON_QUERY_LIMIT), MAX_RECORDS_PER_CALL);
-    int effective = Math.min(requested, MAX_RECORDS_PER_CALL);
+        params.get(ReconConstants.RECON_QUERY_LIMIT), cap);
+    int effective = Math.min(requested, cap);
     params.put(ReconConstants.RECON_QUERY_LIMIT, String.valueOf(effective));
 
     Response response = router.route(toolName, params);
@@ -91,6 +107,24 @@ public class ReconQueryExecutor {
     // exactly `effective` records, but it is safe to over-report (tells user to narrow scope).
     boolean truncated = records >= effective;
 
-    return new ReconQueryResult(jsonNode, records, truncated, effective);
+    // A cursor is offered only to Code Mode, and only when the page is full.
+    JsonNode next = policy == QueryPolicy.CODE && truncated
+        ? ReconToolCursors.next(toolName, params, jsonNode) : null;
+    return new ReconQueryResult(jsonNode, records, truncated, effective, next);
+  }
+
+  private static void applyCursorPolicy(String toolName, Map<String, String> params,
+                                        QueryPolicy policy) {
+    if (policy == QueryPolicy.CODE) {
+      ReconToolCursors.validate(toolName, params);
+      ReconToolCursors.Cursor cursor = ReconToolCursors.cursor(toolName);
+      boolean keepsPrevKey = cursor != null
+          && ReconConstants.RECON_QUERY_PREVKEY.equals(cursor.paramName());
+      if (!keepsPrevKey) {
+        params.remove(ReconConstants.RECON_QUERY_PREVKEY);
+      }
+      return;
+    }
+    params.remove(ReconConstants.RECON_QUERY_PREVKEY);
   }
 }

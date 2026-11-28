@@ -104,7 +104,7 @@ public class ReconEndpointRouter {
     case "api_v1_pipelines":
       return pipelineEndpoint.getPipelines();
     case "api_v1_containers":
-      return containerEndpoint.getContainers(limit, 0L);
+      return containerEndpoint.getContainers(limit, prevKeyLong(params));
     case "api_v1_containers_missing":
       return containerEndpoint.getMissingContainers(limit);
     case "api_v1_containers_unhealthy":
@@ -112,14 +112,17 @@ public class ReconEndpointRouter {
     case "api_v1_containers_unhealthy_state":
       return routeUnhealthyContainersByState(params, limit);
     case "api_v1_containers_deleted":
-      return containerEndpoint.getSCMDeletedContainers(limit, 0L);
+      return containerEndpoint.getSCMDeletedContainers(limit, prevKeyLong(params));
     case "api_v1_containers_mismatch":
       return routeContainersMismatch(params, limit);
     case "api_v1_containers_mismatch_deleted":
-      return containerEndpoint.getOmContainersDeletedInSCM(limit, 0L);
+      return containerEndpoint.getOmContainersDeletedInSCM(limit, prevKeyLong(params));
     case "api_v1_containers_quasiClosed":
       return containerEndpoint.getQuasiClosedContainers(
           limit, parseLong(params.get(ReconConstants.RECON_QUERY_MIN_CONTAINER_ID), 0L));
+    case "api_v1_containers_keys":
+      return containerEndpoint.getKeysForContainer(
+          parseLong(params.get(ReconConstants.RECON_QUERY_CONTAINER_ID), 0L), limit, prevKey(params));
     case "api_v1_containers_unhealthy_export":
       return containerEndpoint.listExportJobs();
     case "api_v1_keys_open":
@@ -131,18 +134,18 @@ public class ReconEndpointRouter {
     case "api_v1_keys_deletePending_summary":
       return omdbInsightEndpoint.getDeletedKeySummary();
     case "api_v1_keys_deletePending":
-      return omdbInsightEndpoint.getDeletedKeyInfo(limit, "", startPrefix);
+      return omdbInsightEndpoint.getDeletedKeyInfo(limit, prevKey(params), startPrefix);
     case "api_v1_keys_deletePending_dirs":
-      return omdbInsightEndpoint.getDeletedDirInfo(limit, "");
+      return omdbInsightEndpoint.getDeletedDirInfo(limit, prevKey(params));
     case "api_v1_keys_deletePending_dirs_summary":
       return omdbInsightEndpoint.getDeletedDirectorySummary();
     case "api_v1_keys_listKeys":
       return routeListKeys(params, limit, startPrefix);
     case "api_v1_volumes":
-      return volumeEndpoint.getVolumes(limit, "");
+      return volumeEndpoint.getVolumes(limit, prevKey(params));
     case "api_v1_buckets":
       return bucketEndpoint.getBuckets(
-          params.get(ReconConstants.RECON_QUERY_VOLUME), limit, "");
+          params.get(ReconConstants.RECON_QUERY_VOLUME), limit, prevKey(params));
     case "api_v1_task_status":
       return taskStatusService.getTaskStats();
     case "api_v1_utilization_fileCount":
@@ -177,9 +180,11 @@ public class ReconEndpointRouter {
   }
 
   private Response routeContainersMismatch(Map<String, String> params, int limit) {
-    String missingIn = params.get(ReconConstants.RECON_QUERY_FILTER) == null
-        ? "" : params.get(ReconConstants.RECON_QUERY_FILTER);
-    return containerEndpoint.getContainerMisMatchInsights(limit, 0L, missingIn);
+    String missingIn = params.get(ReconConstants.RECON_QUERY_FILTER);
+    if (missingIn == null || missingIn.isEmpty()) {
+      missingIn = ReconConstants.DEFAULT_FILTER_FOR_MISSING_CONTAINERS;
+    }
+    return containerEndpoint.getContainerMisMatchInsights(limit, prevKeyLong(params), missingIn);
   }
 
   private Response routeOpenKeys(Map<String, String> params, int limit, String startPrefix) {
@@ -187,7 +192,8 @@ public class ReconEndpointRouter {
         params.get(ReconConstants.RECON_OPEN_KEY_INCLUDE_FSO), false);
     boolean includeNonFso = parseBoolean(
         params.get(ReconConstants.RECON_OPEN_KEY_INCLUDE_NON_FSO), false);
-    return omdbInsightEndpoint.getOpenKeyInfo(limit, "", startPrefix, includeFso, includeNonFso);
+    return omdbInsightEndpoint.getOpenKeyInfo(
+        limit, prevKey(params), startPrefix, includeFso, includeNonFso);
   }
 
   private Response routeListKeys(Map<String, String> params, int limit, String startPrefix) {
@@ -197,7 +203,7 @@ public class ReconEndpointRouter {
         params.get(ReconConstants.RECON_QUERY_CREATION_DATE),
         keySize,
         startPrefix,
-        "",
+        prevKey(params),
         limit);
   }
 
@@ -205,7 +211,7 @@ public class ReconEndpointRouter {
     boolean files = parseBoolean(params.get(ReconConstants.RECON_NAMESPACE_USAGE_FILES), false);
     boolean replica = parseBoolean(params.get(ReconConstants.RECON_NAMESPACE_USAGE_REPLICA), false);
     boolean sortSubPaths = parseBoolean(
-        params.get(ReconConstants.RECON_NAMESPACE_USAGE_SORT_SUB_PATHS), false);
+        params.get(ReconConstants.RECON_NAMESPACE_USAGE_SORT_SUB_PATHS), true);
     return nsSummaryEndpoint.getDiskUsage(
         params.get(ReconConstants.RECON_ENTITY_PATH), files, replica, sortSubPaths);
   }
@@ -216,6 +222,15 @@ public class ReconEndpointRouter {
         params.get(ReconConstants.RECON_QUERY_VOLUME),
         params.get(ReconConstants.RECON_QUERY_BUCKET),
         fileSize);
+  }
+
+  private static String prevKey(Map<String, String> params) {
+    String value = params.get(ReconConstants.RECON_QUERY_PREVKEY);
+    return value == null ? "" : value;
+  }
+
+  private long prevKeyLong(Map<String, String> params) {
+    return parseLong(params.get(ReconConstants.RECON_QUERY_PREVKEY), 0L);
   }
 
   private int parseInt(String val, int def) {

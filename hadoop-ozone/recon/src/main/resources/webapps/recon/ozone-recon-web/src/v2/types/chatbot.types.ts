@@ -19,6 +19,7 @@
 export interface ChatbotHealthResponse {
   enabled: boolean;
   llmClientAvailable: boolean;
+  codeModeEnabled?: boolean;
 }
 
 export interface ChatbotModelsResponse {
@@ -40,10 +41,28 @@ export interface ChatbotChatRequest {
   history?: ChatbotHistoryTurn[];
 }
 
+export type CodeModeStep = 'generating' | 'running' | 'summarizing' | 'fallback';
+
 export interface ChatbotChatResponse {
   response: string;
   success: boolean;
+  // Code Mode only: the program that produced the answer.
+  code?: string;
+  // Code Mode only: the server hit a budget while the program ran.
+  partial?: boolean;
+  // Code Mode only: tool name to number of calls the program made, and whether the scan was partial.
+  toolCalls?: Record<string, number>;
+  truncated?: boolean;
 }
+
+export interface ChatbotCodeGenerateRequest extends ChatbotChatRequest {
+  previousExecutionId?: string;
+  previousError?: string;
+}
+
+export type ChatbotCodeGenerateResponse =
+  | { kind: 'code'; executionId: string; code: string }
+  | { kind: 'answer'; response: string; success: boolean };
 
 export interface ChatbotErrorResponse {
   error: string;
@@ -56,4 +75,11 @@ export interface ChatMessage {
   timestamp: number;
   model?: string;
   provider?: string;
+  // Code Mode: set on the question that used it, and on the answer with the program that ran.
+  codeMode?: boolean;
+  code?: string;
+  toolCalls?: Record<string, number>;
+  truncated?: boolean;
+  // Code Mode could not run, so Standard Mode answered.
+  fallback?: boolean;
 }

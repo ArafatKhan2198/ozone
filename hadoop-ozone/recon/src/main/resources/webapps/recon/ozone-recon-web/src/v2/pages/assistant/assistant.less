@@ -239,6 +239,7 @@
   display: flex;
   gap: 16px;
   max-width: 92%;
+  min-width: 0; // lets a wide child (code, table) scroll inside the bubble instead of widening the page
 }
 
 .message-avatar {
@@ -266,6 +267,7 @@
   font-size: 15px;
   line-height: 1.6;
   word-break: break-word;
+  min-width: 0;
 }
 
 // Markdown Styling
@@ -741,4 +743,47 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+.message-program {
+  margin-top: 8px;
+  font-size: 13px;
+
+  summary {
+    cursor: pointer;
+    color: #4a5a60;
+  }
+
+  .message-program-tools {
+    margin: 6px 0 0;
+    padding-left: 20px;
+    font-family: monospace;
+  }
+
+  // The light panel overrides the dark markdown code block, so the text colour must be set here too.
+  pre {
+    margin-top: 6px;
+    padding: 10px 12px;
+    max-height: 360px;
+    overflow: auto;
+    background: #f5f7f8;
+    color: #1f2d33;
+    border: 1px solid rgba(20, 35, 41, 0.12);
+    border-left: 4px solid @color-green-brand;
+    border-radius: 6px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+}
+
+.code-mode-partial-warning {
+  margin-top: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: #ad6800;
+  background: #fffbe6;
+  border: 1px solid #ffe58f;
+  border-radius: 6px;
 }

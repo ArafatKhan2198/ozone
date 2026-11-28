@@ -30,14 +30,39 @@ import {
   mockChatDisabled,
   mockChatInterrupted,
   mockHealthEnabled,
+  mockHealthCodeMode,
+  mockCodeGenerate,
+  mockCodeTool,
+  mockCodeSummarize,
+  mockCodeSummarizePartial,
+  mockCodeToolTruncated,
+  mockCodeToolBudget,
   mockModels,
   mockModelsError,
   mockChatSuccess,
-  mockChatDelayed
+  mockChatDelayed,
+  mockChatWithImage
 } from '@tests/mocks/assistantMocks/assistantServer';
 import Assistant from '@/v2/pages/assistant/assistant';
 import { vi } from 'vitest';
-import { RECON_LOGS_HINT } from '@/v2/constants/chatbot.constants';
+import { http, HttpResponse } from 'msw';
+import {
+  CHATBOT_ENDPOINTS,
+  CODE_MODE_BUDGET_MESSAGE,
+  CODE_MODE_PARTIAL_WARNING,
+  RECON_LOGS_HINT
+} from '@/v2/constants/chatbot.constants';
+import type { HostTransport } from '@/v2/pages/assistant/codeMode/CodeRunner';
+
+// jsdom has no Worker, so the sandbox runner is replaced; its own tests cover the real one.
+const runMock = vi.hoisted(() => vi.fn());
+const cancelMock = vi.hoisted(() => vi.fn());
+vi.mock('@/v2/pages/assistant/codeMode/CodeRunner', () => ({
+  CodeRunner: class {
+    run = runMock;
+    cancel = cancelMock;
+  }
+}));
 
 const WrappedAssistantComponent = () => {
   return (
@@ -128,6 +153,24 @@ describe('Assistant Tests', () => {
       // Table should render
       expect(screen.getByRole('table')).toBeVisible();
     });
+  });
+
+  it('does not render images in markdown responses', async () => {
+    assistantServer.use(mockHealthEnabled, mockModels, mockChatWithImage);
+    render(<WrappedAssistantComponent />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Welcome to Recon AI')).toBeVisible();
+    });
+
+    const input = screen.getByPlaceholderText('Ask Recon AI about your cluster...');
+    await userEvent.type(input, 'Hello');
+    await userEvent.click(screen.getByRole('button', { name: /send/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Cluster summary/)).toBeVisible();
+    });
+    expect(document.querySelector('img[src^="http://example.com"]')).toBeNull();
   });
 
   it('shows error bubble on 503 busy', async () => {
@@ -329,6 +372,297 @@ describe('Assistant Tests', () => {
     // Wait for completion
     await waitFor(() => {
       expect(screen.getByText('Delayed')).toBeVisible();
+    });
+  });
+  describe('Code Mode', () => {
+    const sendQuestion = async (text: string) => {
+      const input = screen.getByPlaceholderText('Ask Recon AI about your cluster...');
+      await userEvent.type(input, text);
+      await userEvent.click(screen.getByRole('button', { name: /send/i }));
+    };
+
+    const outcome = (result: unknown) => ({
+      result,
+      logs: [],
+      logsTruncated: false,
+      stats: {
+        calls: 1,
+        maxInFlight: 1,
+        elapsedMs: 5,
+        guestCpuMs: 1
+      }
+    });
+
+    const codeReply = (executionId: string, code: string) => ({
+      kind: 'code',
+      executionId,
+      code
+    });
+
+    const answerReply = {
+      kind: 'answer',
+      response: 'Ozone is an object store.',
+      success: true
+    };
+
+    beforeEach(() => {
+      runMock.mockReset();
+      cancelMock.mockReset();
+    });
+
+    it('has no Code Mode switch, and sends questions to /chat when the server has it disabled', async () => {
+      assistantServer.use(mockHealthEnabled, mockModels);
+      render(<WrappedAssistantComponent />);
+      await waitFor(() => expect(screen.getByText('Welcome to Recon AI')).toBeVisible());
+
+      expect(screen.queryByRole('switch', { name: /code mode/i })).toBeNull();
+      await sendQuestion('How many datanodes?');
+
+      await waitFor(() => expect(screen.getByText(/This is a/)).toBeVisible());
+      expect(screen.queryByText('Answered in Standard Mode')).toBeNull();
+    });
+
+    it('runs the generated program and shows the answer with the program', async () => {
+      const seen: unknown[] = [];
+      runMock.mockImplementation(async (_code: string, transport: HostTransport) => {
+        await transport.call('api_v1_datanodes', {}, new AbortController().signal);
+        return outcome({ total: 3 });
+      });
+      assistantServer.use(
+        mockHealthCodeMode,
+        mockModels,
+        mockCodeGenerate([codeReply('e1', 'return 3;')], seen),
+        mockCodeTool,
+        mockCodeSummarize
+      );
+      render(<WrappedAssistantComponent />);
+      await waitFor(() => expect(screen.getByText('Welcome to Recon AI')).toBeVisible());
+
+      await sendQuestion('How many datanodes?');
+
+      await waitFor(() => expect(screen.getByText('There are 3 datanodes.')).toBeVisible());
+      expect(screen.getByText('Program (1 tool call)')).toBeInTheDocument();
+      expect(screen.getByText('api_v1_datanodes × 1')).toBeInTheDocument();
+      expect(screen.queryByText(CODE_MODE_PARTIAL_WARNING)).toBeNull();
+      expect(screen.getByText('return 3;')).toBeInTheDocument();
+      expect(seen).toHaveLength(1);
+    });
+
+    it('shows a plain answer without running a program', async () => {
+      runMock.mockRejectedValue(new Error('must not run'));
+      assistantServer.use(
+        mockHealthCodeMode,
+        mockModels,
+        mockCodeGenerate([answerReply], [])
+      );
+      render(<WrappedAssistantComponent />);
+      await waitFor(() => expect(screen.getByText('Welcome to Recon AI')).toBeVisible());
+
+      await sendQuestion('What is Ozone?');
+
+      await waitFor(() => expect(screen.getByText('Ozone is an object store.')).toBeVisible());
+      expect(runMock).not.toHaveBeenCalled();
+      expect(screen.queryByText('Program')).toBeNull();
+    });
+
+    it('repairs a failed program once and shows the repaired program', async () => {
+      const seen: Array<Record<string, unknown>> = [];
+      runMock
+        .mockRejectedValueOnce(new Error('boom'))
+        .mockResolvedValueOnce(outcome({ total: 3 }));
+      assistantServer.use(
+        mockHealthCodeMode,
+        mockModels,
+        mockCodeGenerate([
+          codeReply('e1', 'return broken;'),
+          codeReply('e2', 'return 3;')
+        ], seen),
+        mockCodeSummarize
+      );
+      render(<WrappedAssistantComponent />);
+      await waitFor(() => expect(screen.getByText('Welcome to Recon AI')).toBeVisible());
+
+      await sendQuestion('How many datanodes?');
+
+      await waitFor(() => expect(screen.getByText('There are 3 datanodes.')).toBeVisible());
+      expect(seen).toHaveLength(2);
+      expect(seen[1].previousExecutionId).toBe('e1');
+      expect(seen[1].previousError).toBe('boom');
+      expect(screen.getByText('return 3;')).toBeInTheDocument();
+    });
+
+    it('falls back to Standard Mode when the repaired program fails too', async () => {
+      runMock.mockRejectedValue(new Error('boom'));
+      assistantServer.use(
+        mockHealthCodeMode,
+        mockModels,
+        mockCodeGenerate([
+          codeReply('e1', 'a'),
+          codeReply('e2', 'b')
+        ], [])
+      );
+      render(<WrappedAssistantComponent />);
+      await waitFor(() => expect(screen.getByText('Welcome to Recon AI')).toBeVisible());
+
+      await sendQuestion('How many datanodes?');
+
+      await waitFor(() => expect(screen.getByText('Answered in Standard Mode')).toBeVisible());
+      expect(screen.getByText(/This is a/)).toBeVisible();
+      expect(runMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the running step and the tool call count while the program runs', async () => {
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      runMock.mockImplementation(async (_code: string, transport: HostTransport) => {
+        await transport.call('api_v1_datanodes', {}, new AbortController().signal);
+        await gate;
+        return outcome({ total: 3 });
+      });
+      assistantServer.use(
+        mockHealthCodeMode,
+        mockModels,
+        mockCodeGenerate([codeReply('e1', 'return 3;')], []),
+        mockCodeTool,
+        mockCodeSummarize
+      );
+      render(<WrappedAssistantComponent />);
+      await waitFor(() => expect(screen.getByText('Welcome to Recon AI')).toBeVisible());
+
+      await sendQuestion('How many datanodes?');
+
+      await waitFor(() => expect(screen.getByText('Running the program... (1 tool call)')).toBeVisible());
+      expect(screen.queryByText(/may time out/)).toBeNull();
+
+      release();
+      await waitFor(() => expect(screen.getByText('There are 3 datanodes.')).toBeVisible());
+    });
+
+    it('warns about a partial scan when the server reports a budget hit', async () => {
+      runMock.mockImplementation(async (_code: string, transport: HostTransport) => {
+        await transport.call('api_v1_datanodes', {}, new AbortController().signal);
+        return outcome({ total: 3 });
+      });
+      assistantServer.use(
+        mockHealthCodeMode,
+        mockModels,
+        mockCodeGenerate([codeReply('e1', 'return 3;')], []),
+        mockCodeTool,
+        mockCodeSummarizePartial
+      );
+      render(<WrappedAssistantComponent />);
+      await waitFor(() => expect(screen.getByText('Welcome to Recon AI')).toBeVisible());
+
+      await sendQuestion('How many datanodes?');
+
+      await waitFor(() => expect(screen.getByText(CODE_MODE_PARTIAL_WARNING)).toBeVisible());
+    });
+
+    it('warns about a partial scan when a tool result was truncated, even if the server says it was not', async () => {
+      runMock.mockImplementation(async (_code: string, transport: HostTransport) => {
+        await transport.call('api_v1_datanodes', {}, new AbortController().signal);
+        return outcome({ total: 3 });
+      });
+      assistantServer.use(
+        mockHealthCodeMode,
+        mockModels,
+        mockCodeGenerate([codeReply('e1', 'return 3;')], []),
+        mockCodeToolTruncated,
+        mockCodeSummarize
+      );
+      render(<WrappedAssistantComponent />);
+      await waitFor(() => expect(screen.getByText('Welcome to Recon AI')).toBeVisible());
+
+      await sendQuestion('How many datanodes?');
+
+      await waitFor(() => expect(screen.getByText('There are 3 datanodes.')).toBeVisible());
+      expect(screen.getByText(CODE_MODE_PARTIAL_WARNING)).toBeVisible();
+    });
+
+    it('shows the budget message and does not repair after a 429 from a tool call', async () => {
+      const seen: unknown[] = [];
+      runMock.mockImplementation(async (_code: string, transport: HostTransport) => {
+        await transport.call('api_v1_datanodes', {}, new AbortController().signal);
+        return outcome({ total: 3 });
+      });
+      assistantServer.use(
+        mockHealthCodeMode,
+        mockModels,
+        mockCodeGenerate([codeReply('e1', 'return 3;'), codeReply('e2', 'return 4;')], seen),
+        mockCodeToolBudget,
+        mockCodeSummarize
+      );
+      render(<WrappedAssistantComponent />);
+      await waitFor(() => expect(screen.getByText('Welcome to Recon AI')).toBeVisible());
+
+      await sendQuestion('How many datanodes?');
+
+      await waitFor(() => expect(screen.getByText(CODE_MODE_BUDGET_MESSAGE)).toBeVisible());
+      expect(screen.queryByText('Answered in Standard Mode')).toBeNull();
+      expect(seen).toHaveLength(1);
+      expect(runMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to Standard Mode without repairing when the sandbox cannot start', async () => {
+      const seen: unknown[] = [];
+      runMock.mockRejectedValue(new Error('sandbox unavailable: Refused to create a worker'));
+      assistantServer.use(
+        mockHealthCodeMode,
+        mockModels,
+        mockCodeGenerate([codeReply('e1', 'return 3;'), codeReply('e2', 'return 4;')], seen)
+      );
+      render(<WrappedAssistantComponent />);
+      await waitFor(() => expect(screen.getByText('Welcome to Recon AI')).toBeVisible());
+
+      await sendQuestion('How many datanodes?');
+
+      await waitFor(() => expect(screen.getByText('Answered in Standard Mode')).toBeVisible());
+      expect(screen.queryByText(CODE_MODE_BUDGET_MESSAGE)).toBeNull();
+      expect(seen).toHaveLength(1);
+      expect(runMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to Standard Mode when /code/generate is not available', async () => {
+      assistantServer.use(
+        mockHealthCodeMode,
+        mockModels,
+        http.post(CHATBOT_ENDPOINTS.CODE_GENERATE, () =>
+          HttpResponse.json({ error: 'Code Mode is not enabled' }, { status: 404 }))
+      );
+      render(<WrappedAssistantComponent />);
+      await waitFor(() => expect(screen.getByText('Welcome to Recon AI')).toBeVisible());
+
+      await sendQuestion('How many datanodes?');
+
+      await waitFor(() => expect(screen.getByText('Answered in Standard Mode')).toBeVisible());
+      expect(runMock).not.toHaveBeenCalled();
+    });
+
+    it('cancels the runner on Stop and requests no summary', async () => {
+      let summarizeCalls = 0;
+      runMock.mockImplementation(() => new Promise(() => undefined));
+      assistantServer.use(
+        mockHealthCodeMode,
+        mockModels,
+        mockCodeGenerate([codeReply('e1', 'return 3;')], []),
+        http.post(CHATBOT_ENDPOINTS.CODE_SUMMARIZE, () => {
+          summarizeCalls += 1;
+          return HttpResponse.json({ response: 'unused', success: true });
+        })
+      );
+      render(<WrappedAssistantComponent />);
+      await waitFor(() => expect(screen.getByText('Welcome to Recon AI')).toBeVisible());
+
+      await sendQuestion('How many datanodes?');
+
+      await waitFor(() => expect(screen.getByText('Running the program...')).toBeVisible());
+      await userEvent.click(screen.getByRole('button', { name: /stop/i }));
+
+      expect(cancelMock).toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByText('Running the program...')).toBeNull());
+      expect(summarizeCalls).toBe(0);
     });
   });
 });

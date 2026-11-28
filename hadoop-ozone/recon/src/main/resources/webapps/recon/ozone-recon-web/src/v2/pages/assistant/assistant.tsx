@@ -68,6 +68,7 @@ const Assistant: React.FC = () => {
     messages,
     isInFlight,
     elapsedSeconds,
+    codeProgress,
     errorBubble,
     currentQuery,
     setCurrentQuery,
@@ -113,7 +114,7 @@ const Assistant: React.FC = () => {
   const handleRetry = () => {
     for (let i = messages.length - 1; i >= 0; i--) {
       if (messages[i].role === 'user') {
-        sendMessage(messages[i].text, messages[i].model, messages[i].provider);
+        sendMessage(messages[i].text, messages[i].model, messages[i].provider, messages[i].codeMode);
         break;
       }
     }
@@ -123,7 +124,7 @@ const Assistant: React.FC = () => {
     // Find the last user message before this assistant message
     for (let i = index - 1; i >= 0; i--) {
       if (messages[i].role === 'user') {
-        sendMessage(messages[i].text, messages[i].model, messages[i].provider);
+        sendMessage(messages[i].text, messages[i].model, messages[i].provider, messages[i].codeMode);
         break;
       }
     }
@@ -164,6 +165,7 @@ const Assistant: React.FC = () => {
             messages={messages}
             isInFlight={isInFlight}
             elapsedSeconds={elapsedSeconds}
+            codeProgress={codeProgress}
             errorBubble={errorBubble}
             onRetry={handleRetry}
             onRegenerate={handleRegenerate}
@@ -174,6 +176,7 @@ const Assistant: React.FC = () => {
         onSend={sendMessage}
         onCancel={cancelRequest}
         isInFlight={isInFlight}
+        codeModeEnabled={healthData.data.codeModeEnabled}
         models={modelsData.data.models}
         currentQuery={currentQuery}
         setCurrentQuery={setCurrentQuery}

@@ -25,6 +25,7 @@ import { ChatMessage } from '@/v2/types/chatbot.types';
 import classNames from 'classnames';
 import { copyToClipboard } from '@/utils/clipboard';
 import ReconAIMark from './ReconAIMark';
+import CodeDetails from './CodeDetails';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -61,9 +62,13 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRegenerate }) 
             <div className="message-text">{message.text}</div>
           ) : (
             <div className="message-markdown">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={['img']}>
                 {message.text}
               </ReactMarkdown>
+              {message.fallback && <p className="message-fallback-note">Answered in Standard Mode</p>}
+              {message.code && (
+                <CodeDetails code={message.code} toolCalls={message.toolCalls} truncated={message.truncated} />
+              )}
             </div>
           )}
         </div>

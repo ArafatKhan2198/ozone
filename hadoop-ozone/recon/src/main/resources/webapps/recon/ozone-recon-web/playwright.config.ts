@@ -17,6 +17,8 @@
 
 import { defineConfig, devices } from '@playwright/test';
 
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000';
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -25,7 +27,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: 'html',
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL,
     trace: 'on-first-retry',
   },
   projects: [
@@ -34,9 +36,10 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
-    command: 'pnpm start',
-    url: 'http://localhost:3000',
+  webServer: process.env.PLAYWRIGHT_SKIP_WEBSERVER ? undefined : {
+    // The spike route exists only when this variable is set. Other pages are unchanged.
+    command: 'VITE_CODE_MODE_SPIKE=true pnpm start',
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
   },
 });

@@ -72,6 +72,29 @@ public final class ChatbotUtils {
   // JSON & Text Utilities
   // =========================================================================
 
+  private static final int MAX_LOGGED_CHARS = 64;
+
+  /**
+   * Makes a client- or model-controlled string safe to log: control characters (including CR and
+   * LF) become '?' so it cannot forge log lines, and it is cut to {@value #MAX_LOGGED_CHARS}
+   * characters. Null becomes "null".
+   */
+  public static String safeForLog(String value) {
+    if (value == null) {
+      return "null";
+    }
+    int length = Math.min(value.length(), MAX_LOGGED_CHARS);
+    StringBuilder out = new StringBuilder(length + 3);
+    for (int i = 0; i < length; i++) {
+      char c = value.charAt(i);
+      out.append(Character.isISOControl(c) ? '?' : c);
+    }
+    if (value.length() > length) {
+      out.append("...");
+    }
+    return out.toString();
+  }
+
   public static int parsePositiveInt(String value, int defaultValue) {
     if (StringUtils.isBlank(value)) {
       return defaultValue;

@@ -38,6 +38,9 @@ export default defineConfig({
     }),
     splitVendorChunkPlugin()
   ],
+  worker: {
+    format: 'es'
+  },
   build: {
     target: "es2015",
     outDir: 'build',

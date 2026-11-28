@@ -36,15 +36,33 @@ public class ReconQueryResult {
   private final int recordsProcessed;
   private final boolean truncated;
   private final int maxRecords;
+  private final JsonNode next;
 
   public ReconQueryResult(JsonNode responseBody,
                           int recordsProcessed,
                           boolean truncated,
                           int maxRecords) {
+    this(responseBody, recordsProcessed, truncated, maxRecords, null);
+  }
+
+  public ReconQueryResult(JsonNode responseBody,
+                          int recordsProcessed,
+                          boolean truncated,
+                          int maxRecords,
+                          JsonNode next) {
     this.responseBody = responseBody;
     this.recordsProcessed = recordsProcessed;
     this.truncated = truncated;
     this.maxRecords = maxRecords;
+    this.next = next;
+  }
+
+  /**
+   * The cursor for the next page as {@code {param, value}}, or null. Only set under
+   * {@link QueryPolicy#CODE} for tools that support paging.
+   */
+  public JsonNode getNext() {
+    return next;
   }
 
   public JsonNode getResponseBody() {

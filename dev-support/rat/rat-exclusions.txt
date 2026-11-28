@@ -66,6 +66,7 @@ src/test/resources/ssl/*
 src/test/resources/prometheus-test-response.txt
 src/main/resources/chatbot/*.txt
 src/main/resources/chatbot/*.md
+src/main/resources/chatbot/*.d.ts
 
 # hadoop-ozone/shaded
 **/dependency-reduced-pom.xml

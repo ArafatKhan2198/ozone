@@ -19,7 +19,22 @@
 export const CHATBOT_ENDPOINTS = {
   HEALTH: '/api/v1/chatbot/health',
   MODELS: '/api/v1/chatbot/models',
-  CHAT: '/api/v1/chatbot/chat'
+  CHAT: '/api/v1/chatbot/chat',
+  CODE_GENERATE: '/api/v1/chatbot/code/generate',
+  CODE_TOOL: '/api/v1/chatbot/code/tool',
+  CODE_SUMMARIZE: '/api/v1/chatbot/code/summarize'
+};
+
+export const CODE_MODE_BUDGET_MESSAGE = 'Code Mode reached its call or data budget. Try a narrower question.';
+export const CODE_MODE_TOO_LARGE_MESSAGE = 'The result was too large. Try a narrower question.';
+export const CODE_MODE_SANDBOX_MESSAGE = 'Code Mode could not start its sandbox. The page may block Web Workers or '
+  + 'WebAssembly (for example through a Content-Security-Policy). Use Standard Mode or ask your administrator.';
+export const CODE_MODE_PARTIAL_WARNING = 'This answer used a partial scan.';
+export const CODE_MODE_STEP_TEXT = {
+  generating: 'Writing a program...',
+  running: 'Running the program...',
+  summarizing: 'Summarizing the result...',
+  fallback: 'Code Mode could not run; answering in Standard Mode...'
 };
 
 export const DEFAULT_MODEL_SENTINEL = 'default_server_model';

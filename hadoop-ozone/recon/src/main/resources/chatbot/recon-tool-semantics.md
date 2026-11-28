@@ -15,7 +15,7 @@
   parameter", "path variable", "request body"). Each tool is now described as "select tool X / set
   parameter Y / this tool returns Z". REST paths appear only as implementation notes.
 - **Grounded in the actual tool layer.** Every section below corresponds to a tool that is really
-  exposed to you (29 tools). Tools, parameters, defaults, and what each returns were taken from the
+  exposed to you (30 tools). Tools, parameters, defaults, and what each returns were taken from the
   live tool specs and the router, not from the REST guide.
 - **High-risk confusions fixed** (the ones that caused wrong/empty answers in testing):
   - *Committed vs open keys.* `api_v1_keys_listKeys` = committed/finalized keys; `api_v1_keys_open`
@@ -139,6 +139,7 @@ These facts are always true and must shape both selection and the final answer:
 - `api_v1_containers_mismatch` — OM/SCM existence mismatches.
 - `api_v1_containers_mismatch_deleted` — deleted in SCM but still in OM.
 - `api_v1_containers_quasiClosed` — quasi-closed containers.
+- `api_v1_containers_keys` — keys that have blocks in one container (container-to-key mapping).
 - `api_v1_containers_unhealthy_export` — export jobs for unhealthy-container data.
 
 **Keys (files)**
@@ -399,7 +400,7 @@ list"; "deleted container count"; "replication type of deleted containers".
 **Use when the user asks about.** "mismatch", "inconsistent containers", "exists in OM not SCM",
 "exists in SCM not OM", "OM/SCM reconciliation".
 **Do not use when.** They mean physical health (`api_v1_containers_unhealthy*`/`_missing`).
-**Parameters.** `missingIn` (optional: `OM` or `SCM`), `limit`.
+**Parameters.** `missingIn` (optional: `OM` or `SCM`; defaults to `SCM`), `limit`.
 **Inference.** `missingIn` names the side that **lacks** the container: `missingIn=OM` → exists in
 SCM, missing from OM; `missingIn=SCM` → exists in OM, missing from SCM.
 **Select examples.** "mismatched containers between OM and SCM"; "containers missing in OM";
@@ -431,6 +432,22 @@ mismatch (`api_v1_containers_mismatch`).
 "how many quasi-closed containers"; "containers not fully closed".
 **Do-not-select examples.** "unhealthy containers" → `api_v1_containers_unhealthy`.
 **Answering guidance.** Only select when the user explicitly says quasi-closed/closing.
+
+### `api_v1_containers_keys`
+**Purpose.** Container-to-key mapping: the keys that have blocks in one container.
+**What it returns.** `totalCount` (all keys in the container), `lastKey`, and `keys`: volume, bucket,
+key name, full path, size, versions, and the block ids of each version in that container. List,
+`limit` supported.
+**Use when the user asks about.** "which keys are in container N", "what files live in container N",
+"what data is affected by missing container N", "map container to keys".
+**Do not use when.** They want container health or inventory (`api_v1_containers*`), or keys by path
+(`api_v1_keys_listKeys`).
+**Parameters.** `containerId` (required, positive), `limit` (optional, ≤ 1000).
+**Select examples.** "keys in container 5"; "which keys use container 12"; "files stored in container
+3"; "what is affected by missing container 2" (find the id with `api_v1_containers_missing` first).
+**Do-not-select examples.** "list containers" → `api_v1_containers`; "keys in bucket b" →
+`api_v1_keys_listKeys`.
+**Answering guidance.** If fewer keys are listed than `totalCount`, say the list is a first page.
 
 ### `api_v1_containers_unhealthy_export`
 **Purpose.** Export jobs for unhealthy-container datasets (not the unhealthy list itself).
@@ -677,7 +694,8 @@ directories", "storage consumed by X".
 **Do not use when.** They want to list files (`api_v1_keys_listKeys`), object counts
 (`api_v1_namespace_summary`), or quota (`api_v1_namespace_quota`).
 **Parameters.** `path` (required for a scoped answer), `files` (boolean — include keys in
-breakdown), `replica` (boolean — include replicated sizes), `sortSubPaths` (boolean — sort by size).
+breakdown), `replica` (boolean — include replicated sizes), `sortSubPaths` (boolean, default true —
+return only the 30 largest sub-paths, sorted by size; false returns every sub-path unsorted).
 **Inference.** "biggest subdirectories of /v1/b1" → `path=/v1/b1`, `sortSubPaths=true`; "with
 replication" → `replica=true`.
 **Select examples.** "disk usage of /v1/b1"; "how much space does volume v1 use"; "largest
@@ -773,9 +791,8 @@ When no tool fits:
   replica info) and `api_v1_datanodes`.
 - **Pending-block listing** (`/blocks/deletePending`): not exposed. Nearest:
   `api_v1_keys_deletePending[_summary]`.
-- **Direct key↔container block mapping queries** ("which keys are in container N"): not exposed as a
-  standalone tool. Nearest: `api_v1_keys_listKeys` (each key lists its block/container ids) or
-  `api_v1_containers` (key counts per container).
+- **Key → container lookup** ("which containers hold key K"): no tool. For the other direction
+  ("which keys are in container N") use `api_v1_containers_keys`.
 - **ACL-only listings**: ACLs appear inside bucket records (`api_v1_buckets`) but there is no
   dedicated ACL tool.
 - **Prometheus metrics** (formerly `api_v1_metrics_api`): removed; not available. For health use
@@ -813,6 +830,7 @@ When no tool fits:
 | Quasi-closed containers | `api_v1_containers_quasiClosed` | – | explicit quasi-closed | `api_v1_containers_unhealthy` |
 | Export the unhealthy containers report | `api_v1_containers_unhealthy_export` | – | export job, not the list | `api_v1_containers_unhealthy` |
 | List all containers | `api_v1_containers` | – | general inventory | `api_v1_containers_unhealthy` |
+| Which keys are in container 5? | `api_v1_containers_keys` | `containerId=5` | container-to-key mapping | `api_v1_keys_listKeys` |
 | Show datanode health | `api_v1_datanodes` | – | per-node health | `api_v1_clusterState` |
 | Any dead or stale nodes? | `api_v1_datanodes` | – | node state field | – |
 | Show pipelines | `api_v1_pipelines` | – | pipeline inventory | `api_v1_datanodes` |

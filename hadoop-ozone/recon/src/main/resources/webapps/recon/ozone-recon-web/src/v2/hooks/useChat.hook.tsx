@@ -18,14 +18,25 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { AxiosPostHelper } from '@/utils/axiosRequestHelper';
-import { ChatMessage, ChatbotChatRequest, ChatbotChatResponse, ChatbotErrorResponse, ChatbotHistoryTurn } from '@/v2/types/chatbot.types';
+import {
+  ChatMessage,
+  ChatbotChatRequest,
+  ChatbotChatResponse,
+  ChatbotErrorResponse,
+  ChatbotHistoryTurn,
+  CodeModeStep
+} from '@/v2/types/chatbot.types';
 import {
   CHATBOT_ENDPOINTS,
+  CODE_MODE_BUDGET_MESSAGE,
+  CODE_MODE_TOO_LARGE_MESSAGE,
   DEFAULT_MODEL_SENTINEL,
   getLlmProviderFailureMessage,
   isMaskedLlmProcessingError,
   RECON_LOGS_HINT
 } from '@/v2/constants/chatbot.constants';
+import { CodeRunner } from '@/v2/pages/assistant/codeMode/CodeRunner';
+import { CodeModeFallback, runCodeModeTurn } from '@/v2/pages/assistant/codeMode/runCodeModeTurn';
 import axios, { AxiosError } from 'axios';
 
 export const useChat = () => {
@@ -43,10 +54,12 @@ export const useChat = () => {
   const [isInFlight, setIsInFlight] = useState(false);
   const isInFlightRef = useRef(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [codeProgress, setCodeProgress] = useState<{ step: CodeModeStep; calls: number } | undefined>();
   const [errorBubble, setErrorBubble] = useState<string | null>(null);
   const [currentQuery, setCurrentQuery] = useState('');
 
   const controllerRef = useRef<AbortController | undefined>();
+  const runnerRef = useRef<CodeRunner | undefined>();
   const timerRef = useRef<NodeJS.Timeout | undefined>();
 
   // Mirror of `messages` so sendMessage (whose deps intentionally exclude
@@ -83,6 +96,7 @@ export const useChat = () => {
       if (controllerRef.current) {
         controllerRef.current.abort();
       }
+      runnerRef.current?.cancel();
     };
   }, [stopTimer]);
 
@@ -91,12 +105,15 @@ export const useChat = () => {
       controllerRef.current.abort('User cancelled the request');
       controllerRef.current = undefined;
     }
+    runnerRef.current?.cancel();
+    runnerRef.current = undefined;
+    setCodeProgress(undefined);
     setIsInFlight(false);
     isInFlightRef.current = false;
     stopTimer();
   }, [stopTimer]);
 
-  const sendMessage = useCallback(async (query: string, model?: string, provider?: string) => {
+  const sendMessage = useCallback(async (query: string, model?: string, provider?: string, codeMode = false) => {
     if (!query.trim() || isInFlightRef.current) return;
 
     setErrorBubble(null);
@@ -111,7 +128,8 @@ export const useChat = () => {
       text: query,
       timestamp: Date.now(),
       model,
-      provider
+      provider,
+      codeMode: codeMode || undefined
     };
 
     setMessages(prev => {
@@ -151,13 +169,42 @@ export const useChat = () => {
       requestBody.model = model;
     }
 
-    const { request, controller } = AxiosPostHelper(
-      CHATBOT_ENDPOINTS.CHAT,
-      requestBody,
-      controllerRef.current,
-      'New request initiated'
-    );
-    controllerRef.current = controller;
+    let request: Promise<{ data: ChatbotChatResponse }>;
+    let fellBack = false;
+    if (codeMode) {
+      // Code Mode: the browser runs the program the server wrote, then asks for a summary.
+      controllerRef.current?.abort('New request initiated');
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      const runner = new CodeRunner();
+      runnerRef.current = runner;
+      request = runCodeModeTurn(
+        requestBody,
+        runner,
+        controller.signal,
+        (step, calls) => setCodeProgress({ step, calls })
+      ).then(data => ({ data })).catch(async (error) => {
+        // Code Mode cannot answer this question (not a cancel, not a budget limit): Standard Mode retries it.
+        if (!(error instanceof CodeModeFallback) || controller.signal.aborted) {
+          throw error;
+        }
+        setCodeProgress({ step: 'fallback', calls: 0 });
+        const helper = AxiosPostHelper(CHATBOT_ENDPOINTS.CHAT, requestBody, undefined);
+        controllerRef.current = helper.controller;
+        const response = await helper.request;
+        fellBack = true;
+        return response;
+      });
+    } else {
+      const helper = AxiosPostHelper(
+        CHATBOT_ENDPOINTS.CHAT,
+        requestBody,
+        controllerRef.current,
+        'New request initiated'
+      );
+      controllerRef.current = helper.controller;
+      request = helper.request;
+    }
 
     try {
       const response = await request;
@@ -167,7 +214,11 @@ export const useChat = () => {
         id: crypto.randomUUID(),
         role: 'assistant',
         text: data.response,
-        timestamp: Date.now()
+        timestamp: Date.now(),
+        code: data.code,
+        toolCalls: data.toolCalls,
+        truncated: data.truncated,
+        fallback: fellBack || undefined
       };
       
       setMessages(prev => [...prev, assistantMessage]);
@@ -194,11 +245,16 @@ export const useChat = () => {
           }
         } else if (status === 400) {
           displayError = errorText || 'Invalid request. Please check your query.';
+        } else if (status === 429) {
+          displayError = CODE_MODE_BUDGET_MESSAGE;
+        } else if (status === 413) {
+          displayError = CODE_MODE_TOO_LARGE_MESSAGE;
         }
 
         setErrorBubble(displayError);
       }
     } finally {
+      setCodeProgress(undefined);
       setIsInFlight(false);
       isInFlightRef.current = false;
       stopTimer();
@@ -215,6 +271,7 @@ export const useChat = () => {
     messages,
     isInFlight,
     elapsedSeconds,
+    codeProgress,
     errorBubble,
     currentQuery,
     sendMessage,

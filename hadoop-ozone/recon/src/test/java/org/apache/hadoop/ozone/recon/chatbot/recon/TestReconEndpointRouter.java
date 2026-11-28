@@ -26,6 +26,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -40,6 +42,8 @@ import org.apache.hadoop.ozone.recon.api.PipelineEndpoint;
 import org.apache.hadoop.ozone.recon.api.TaskStatusService;
 import org.apache.hadoop.ozone.recon.api.UtilizationEndpoint;
 import org.apache.hadoop.ozone.recon.api.VolumeEndpoint;
+import org.apache.hadoop.ozone.recon.api.types.KeyMetadata;
+import org.apache.hadoop.ozone.recon.api.types.KeysResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -50,6 +54,7 @@ public class TestReconEndpointRouter {
   private ClusterStateEndpoint clusterStateEndpoint;
   private ContainerEndpoint containerEndpoint;
   private OMDBInsightEndpoint omdbInsightEndpoint;
+  private VolumeEndpoint volumeEndpoint;
   private BucketEndpoint bucketEndpoint;
   private UtilizationEndpoint utilizationEndpoint;
   private NSSummaryEndpoint nsSummaryEndpoint;
@@ -62,7 +67,7 @@ public class TestReconEndpointRouter {
     PipelineEndpoint pipelineEndpoint = mock(PipelineEndpoint.class);
     containerEndpoint = mock(ContainerEndpoint.class);
     omdbInsightEndpoint = mock(OMDBInsightEndpoint.class);
-    VolumeEndpoint volumeEndpoint = mock(VolumeEndpoint.class);
+    volumeEndpoint = mock(VolumeEndpoint.class);
     bucketEndpoint = mock(BucketEndpoint.class);
     TaskStatusService taskStatusService = mock(TaskStatusService.class);
     utilizationEndpoint = mock(UtilizationEndpoint.class);
@@ -130,9 +135,49 @@ public class TestReconEndpointRouter {
   }
 
   @Test
+  public void testRouteContainersMismatchDefaultsMissingInToScm() throws Exception {
+    router.route("api_v1_containers_mismatch", Collections.emptyMap());
+    verify(containerEndpoint).getContainerMisMatchInsights(1000, 0L, "SCM");
+  }
+
+  @Test
   public void testRouteQuasiClosedPassesMinContainerId() throws Exception {
     router.route("api_v1_containers_quasiClosed", params("minContainerId", "42"));
     verify(containerEndpoint).getQuasiClosedContainers(1000, 42L);
+  }
+
+  @Test
+  public void testRouteContainerKeysPassesIdLimitAndCursor() throws Exception {
+    Map<String, String> p = params("containerId", "5");
+    p.put("prevKey", "/vol/bucket/k1");
+    router.route("api_v1_containers_keys", p);
+    verify(containerEndpoint).getKeysForContainer(5L, 1000, "/vol/bucket/k1");
+  }
+
+  @Test
+  public void testContainerKeysResponseHasTheFieldsCodeModeDocuments() throws Exception {
+    KeyMetadata key = new KeyMetadata();
+    key.setVolume("vol");
+    key.setBucket("bucket");
+    key.setKey("k1");
+    key.setCompletePath("/vol/bucket/k1");
+    key.setDataSize(10);
+    key.setCreationTime(Instant.EPOCH);
+    key.setModificationTime(Instant.EPOCH);
+    key.getVersions().add(0L);
+    key.getBlockIds().put(0L, Collections.singletonList(new KeyMetadata.ContainerBlockMetadata(5L, 7L)));
+
+    JsonNode body = ReconResponseUnwrapper.unwrap(
+        Response.ok(new KeysResponse(1, Collections.singletonList(key), "/vol/bucket/k1")).build());
+
+    assertEquals(1, body.get("totalCount").asLong());
+    assertEquals("/vol/bucket/k1", body.get("lastKey").asText());
+    JsonNode first = body.get("keys").get(0);
+    for (String field : new String[] {"volume", "bucket", "key", "completePath", "dataSize", "versions"}) {
+      assertTrue(first.has(field), field);
+    }
+    assertTrue(first.get("creationTime").isTextual());
+    assertEquals(5L, first.get("blockIds").get("0").get(0).get("containerID").asLong());
   }
 
   @Test
@@ -172,7 +217,46 @@ public class TestReconEndpointRouter {
   public void testRouteNamespaceUsagePassesPathAndFlags() throws Exception {
     router.route("api_v1_namespace_usage",
         params("path", "/vol1/bucket1", "files", "true", "replica", "true"));
-    verify(nsSummaryEndpoint).getDiskUsage("/vol1/bucket1", true, true, false);
+    verify(nsSummaryEndpoint).getDiskUsage("/vol1/bucket1", true, true, true);
+  }
+
+  @Test
+  public void testPrevKeyReachesCursorTools() throws Exception {
+    router.route("api_v1_containers", params("prevKey", "7"));
+    verify(containerEndpoint).getContainers(1000, 7L);
+
+    router.route("api_v1_containers_deleted", params("prevKey", "8"));
+    verify(containerEndpoint).getSCMDeletedContainers(1000, 8L);
+
+    router.route("api_v1_containers_mismatch", params("prevKey", "9", "missingIn", "OM"));
+    verify(containerEndpoint).getContainerMisMatchInsights(1000, 9L, "OM");
+
+    router.route("api_v1_containers_mismatch_deleted", params("prevKey", "10"));
+    verify(containerEndpoint).getOmContainersDeletedInSCM(1000, 10L);
+
+    router.route("api_v1_keys_open", params("prevKey", "/vol/b/k", "includeFso", "true"));
+    verify(omdbInsightEndpoint).getOpenKeyInfo(1000, "/vol/b/k", "", true, false);
+
+    router.route("api_v1_keys_deletePending", params("prevKey", "k"));
+    verify(omdbInsightEndpoint).getDeletedKeyInfo(1000, "k", "");
+
+    router.route("api_v1_keys_deletePending_dirs", params("prevKey", "d"));
+    verify(omdbInsightEndpoint).getDeletedDirInfo(1000, "d");
+
+    router.route("api_v1_keys_listKeys", params("prevKey", "k", "startPrefix", "/v/b"));
+    verify(omdbInsightEndpoint).listKeys(null, null, 0L, "/v/b", "k", 1000);
+
+    router.route("api_v1_volumes", params("prevKey", "vol1"));
+    verify(volumeEndpoint).getVolumes(1000, "vol1");
+
+    router.route("api_v1_buckets", params("volume", "v", "prevKey", "b"));
+    verify(bucketEndpoint).getBuckets("v", 1000, "b");
+  }
+
+  @Test
+  public void testRouteNamespaceUsageHonoursSortSubPathsFalse() throws Exception {
+    router.route("api_v1_namespace_usage", params("path", "/vol1/bucket1", "sortSubPaths", "false"));
+    verify(nsSummaryEndpoint).getDiskUsage("/vol1/bucket1", false, false, false);
   }
 
   private static Map<String, String> params(String... kv) {

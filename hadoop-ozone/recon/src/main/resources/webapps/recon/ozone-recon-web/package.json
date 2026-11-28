@@ -13,6 +13,7 @@
   "dependencies": {
     "@ant-design/icons": "^4.6.3",
     "@fontsource/roboto": "^4.5.8",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "ag-charts-community": "^7.3.0",
     "ag-charts-react": "^7.3.0",
     "antd": "~4.10.3",
@@ -23,6 +24,7 @@
     "less": "^3.13.1",
     "moment": "^2.31.0",
     "pretty-ms": "^5.1.0",
+    "quickjs-emscripten-core": "0.32.0",
     "react": "^16.8.6",
     "react-dom": "^16.14.0",
     "react-markdown": "^8.0.7",

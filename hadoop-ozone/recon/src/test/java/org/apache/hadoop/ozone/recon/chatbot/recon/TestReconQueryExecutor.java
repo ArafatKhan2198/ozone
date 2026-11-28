@@ -19,11 +19,15 @@ package org.apache.hadoop.ozone.recon.chatbot.recon;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -137,6 +141,160 @@ public class TestReconQueryExecutor {
     assertEquals(9, outcome.getRecordsProcessed());
     assertEquals(10, outcome.getMaxRecords());
     assertFalse(outcome.isTruncated());
+  }
+
+  @Test
+  public void testCodePolicyKeepsPrevKeyForContainers() throws Exception {
+    ReconEndpointRouter router = mock(ReconEndpointRouter.class);
+    when(router.route(eq("api_v1_containers"), argThat(p ->
+        "42".equals(p.get("prevKey")) && "5000".equals(p.get("limit")))))
+        .thenReturn(Response.ok(Collections.emptyMap()).build());
+
+    Map<String, String> params = new HashMap<>();
+    params.put("prevKey", "42");
+    new ReconQueryExecutor(router).execute("api_v1_containers", params, QueryPolicy.CODE);
+
+    verify(router).route(eq("api_v1_containers"), argThat(p -> "42".equals(p.get("prevKey"))));
+  }
+
+  @Test
+  public void testCodePolicyPassesALongUnicodePrevKeyThroughUnchanged() throws Exception {
+    String longKey = "/vol1/bucket1/" + "dir/".repeat(300) + "\u00e9\u4e2d\u6587-key";
+    ReconEndpointRouter router = mock(ReconEndpointRouter.class);
+    when(router.route(eq("api_v1_keys_listKeys"), argThat(p -> longKey.equals(p.get("prevKey")))))
+        .thenReturn(Response.ok(Collections.emptyMap()).build());
+
+    Map<String, String> params = new HashMap<>();
+    params.put("startPrefix", "/vol1/bucket1");
+    params.put("prevKey", longKey);
+    new ReconQueryExecutor(router).execute("api_v1_keys_listKeys", params, QueryPolicy.CODE);
+
+    verify(router).route(eq("api_v1_keys_listKeys"), argThat(p -> longKey.equals(p.get("prevKey"))));
+  }
+
+  @Test
+  public void testCodePolicyStripsPrevKeyWhenToolHasNoCursor() throws Exception {
+    ReconEndpointRouter router = mock(ReconEndpointRouter.class);
+    when(router.route(eq("api_v1_clusterState"), argThat(p -> !p.containsKey("prevKey"))))
+        .thenReturn(Response.ok(Collections.emptyMap()).build());
+
+    Map<String, String> params = new HashMap<>();
+    params.put("prevKey", "42");
+    new ReconQueryExecutor(router).execute("api_v1_clusterState", params, QueryPolicy.CODE);
+
+    verify(router).route(eq("api_v1_clusterState"), argThat(p -> !p.containsKey("prevKey")));
+  }
+
+  @Test
+  public void testCodePolicyRejectsNonNumericContainerCursor() throws Exception {
+    ReconEndpointRouter router = mock(ReconEndpointRouter.class);
+    Map<String, String> params = new HashMap<>();
+    params.put("prevKey", "abc");
+    assertThrows(IllegalArgumentException.class, () ->
+        new ReconQueryExecutor(router).execute("api_v1_containers", params, QueryPolicy.CODE));
+    verify(router, never()).route(anyString(), any());
+  }
+
+  @Test
+  public void testCodePolicyRejectsOpenKeysCursorWithBothLayouts() throws Exception {
+    ReconEndpointRouter router = mock(ReconEndpointRouter.class);
+    Map<String, String> params = new HashMap<>();
+    params.put("prevKey", "/vol/bucket/key");
+    params.put("includeFso", "true");
+    params.put("includeNonFso", "true");
+    assertThrows(IllegalArgumentException.class, () ->
+        new ReconQueryExecutor(router).execute("api_v1_keys_open", params, QueryPolicy.CODE));
+    verify(router, never()).route(anyString(), any());
+  }
+
+  @Test
+  public void testCodePolicyRejectsBucketCursorWithoutVolume() throws Exception {
+    ReconEndpointRouter router = mock(ReconEndpointRouter.class);
+    Map<String, String> params = new HashMap<>();
+    params.put("prevKey", "bucket1");
+    assertThrows(IllegalArgumentException.class, () ->
+        new ReconQueryExecutor(router).execute("api_v1_buckets", params, QueryPolicy.CODE));
+    verify(router, never()).route(anyString(), any());
+  }
+
+  @Test
+  public void testCodePolicyRejectsNonPositiveLimit() throws Exception {
+    ReconEndpointRouter router = mock(ReconEndpointRouter.class);
+    ReconQueryExecutor handler = new ReconQueryExecutor(router);
+    Map<String, String> zero = new HashMap<>();
+    zero.put("limit", "0");
+    assertThrows(IllegalArgumentException.class, () ->
+        handler.execute("api_v1_datanodes", zero, QueryPolicy.CODE));
+    Map<String, String> unbounded = new HashMap<>();
+    unbounded.put("limit", "-1");
+    assertThrows(IllegalArgumentException.class, () ->
+        handler.execute("api_v1_datanodes", unbounded, QueryPolicy.CODE));
+    verify(router, never()).route(anyString(), any());
+  }
+
+  @Test
+  public void testCodePolicyAllowsLargerPagesThanStandard() throws Exception {
+    ReconEndpointRouter router = mock(ReconEndpointRouter.class);
+    when(router.route(anyString(), any())).thenReturn(Response.ok(dataObjectArrayBody(1)).build());
+    Map<String, String> params = new HashMap<>();
+    params.put("limit", "9999");
+    ReconQueryExecutor executor = new ReconQueryExecutor(router);
+
+    assertEquals(5000, executor.execute("api_v1_datanodes", params, QueryPolicy.CODE).getMaxRecords());
+    assertEquals(1000, executor.execute("api_v1_datanodes", params, QueryPolicy.STANDARD).getMaxRecords());
+  }
+
+  @Test
+  public void testCodePolicyOffersNextCursorOnFullPage() throws Exception {
+    ReconEndpointRouter router = mock(ReconEndpointRouter.class);
+    when(router.route(eq("api_v1_containers"), any()))
+        .thenReturn(Response.ok(containersPage(2, 77L)).build());
+
+    Map<String, String> params = new HashMap<>();
+    params.put("limit", "2");
+    ReconQueryResult result = new ReconQueryExecutor(router)
+        .execute("api_v1_containers", params, QueryPolicy.CODE);
+
+    assertTrue(result.isTruncated());
+    assertEquals("prevKey", result.getNext().get("param").asText());
+    assertEquals(77L, result.getNext().get("value").asLong());
+  }
+
+  @Test
+  public void testCodePolicyHasNoNextCursorOnPartialPage() throws Exception {
+    ReconEndpointRouter router = mock(ReconEndpointRouter.class);
+    when(router.route(eq("api_v1_containers"), any()))
+        .thenReturn(Response.ok(containersPage(2, 77L)).build());
+
+    Map<String, String> params = new HashMap<>();
+    params.put("limit", "3");
+    ReconQueryResult result = new ReconQueryExecutor(router)
+        .execute("api_v1_containers", params, QueryPolicy.CODE);
+
+    assertFalse(result.isTruncated());
+    assertNull(result.getNext());
+  }
+
+  @Test
+  public void testStandardPolicyNeverSetsNextCursor() throws Exception {
+    ReconEndpointRouter router = mock(ReconEndpointRouter.class);
+    when(router.route(eq("api_v1_containers"), any()))
+        .thenReturn(Response.ok(containersPage(2, 77L)).build());
+
+    Map<String, String> params = new HashMap<>();
+    params.put("limit", "2");
+    ReconQueryResult result = new ReconQueryExecutor(router).execute("api_v1_containers", params);
+
+    assertTrue(result.isTruncated());
+    assertNull(result.getNext());
+  }
+
+  private static Map<String, Object> containersPage(int count, long prevKey) {
+    Map<String, Object> entity = nestedContainersBody(count);
+    @SuppressWarnings("unchecked")
+    Map<String, Object> data = (Map<String, Object>) entity.get("data");
+    data.put("prevKey", prevKey);
+    return entity;
   }
 
   private static Map<String, Object> dataObjectArrayBody(int count) {

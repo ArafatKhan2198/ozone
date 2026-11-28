@@ -17,6 +17,9 @@
 
 package org.apache.hadoop.ozone.recon.chatbot;
 
+import static org.apache.hadoop.fs.CommonConfigurationKeysPublic.HADOOP_SECURITY_SENSITIVE_CONFIG_KEYS;
+import static org.apache.hadoop.fs.CommonConfigurationKeysPublic.HADOOP_SECURITY_SENSITIVE_CONFIG_KEYS_DEFAULT;
+
 import org.apache.hadoop.hdds.annotation.InterfaceAudience;
 import org.apache.hadoop.hdds.annotation.InterfaceStability;
 import org.apache.hadoop.hdds.conf.OzoneConfiguration;
@@ -33,6 +36,16 @@ public final class ChatbotConfigKeys {
   // ── Feature toggle ──────────────────────────────────────────
   public static final String OZONE_RECON_CHATBOT_ENABLED = OZONE_RECON_CHATBOT_PREFIX + "enabled";
   public static final boolean OZONE_RECON_CHATBOT_ENABLED_DEFAULT = false;
+
+  /**
+   * Enables Code Mode (the model writes a JavaScript program that the browser runs against
+   * Recon's read-only tools). Requires {@link #OZONE_RECON_CHATBOT_ENABLED}.
+   * Tool result pages stay in the browser; only the question and the final program result
+   * (at most 64 KiB) are sent to the LLM provider.
+   */
+  public static final String OZONE_RECON_CHATBOT_CODE_MODE_ENABLED =
+      OZONE_RECON_CHATBOT_PREFIX + "code.mode.enabled";
+  public static final boolean OZONE_RECON_CHATBOT_CODE_MODE_ENABLED_DEFAULT = true;
 
   // ── Provider selection ──────────────────────────────────────
   /**
@@ -197,6 +210,23 @@ public final class ChatbotConfigKeys {
     return configuration.getBoolean(
         OZONE_RECON_CHATBOT_ENABLED,
         OZONE_RECON_CHATBOT_ENABLED_DEFAULT);
+  }
+
+  /** Code Mode needs both its own flag and the master chatbot flag. */
+  public static boolean isCodeModeEnabled(OzoneConfiguration configuration) {
+    return isChatbotEnabled(configuration) && configuration.getBoolean(
+        OZONE_RECON_CHATBOT_CODE_MODE_ENABLED,
+        OZONE_RECON_CHATBOT_CODE_MODE_ENABLED_DEFAULT);
+  }
+
+  /**
+   * Adds the LLM API key properties to the redaction list, so that a plaintext key set in
+   * ozone-site.xml is masked wherever the configuration is logged (for example the startup banner).
+   */
+  public static void redactApiKeysInLogs(OzoneConfiguration configuration) {
+    configuration.set(HADOOP_SECURITY_SENSITIVE_CONFIG_KEYS, configuration.get(
+        HADOOP_SECURITY_SENSITIVE_CONFIG_KEYS, HADOOP_SECURITY_SENSITIVE_CONFIG_KEYS_DEFAULT)
+        + ",ozone\\.recon\\.chatbot\\..*api\\.key$");
   }
 
   /**
