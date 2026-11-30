@@ -16,10 +16,15 @@
  * limitations under the License.
  */
 
-import React, { useState, KeyboardEvent } from 'react';
+import React, { forwardRef, KeyboardEvent, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Input, Button } from 'antd';
+import type { TextAreaRef } from 'antd/lib/input/TextArea';
 import { SendOutlined, StopOutlined } from '@ant-design/icons';
 import ModelPicker from './ModelPicker';
+
+export interface ComposerHandle {
+  focus: () => void;
+}
 
 interface ComposerProps {
   onSend: (query: string, model?: string, provider?: string, codeMode?: boolean) => void;
@@ -31,17 +36,27 @@ interface ComposerProps {
   setCurrentQuery: (q: string) => void;
 }
 
-const Composer: React.FC<ComposerProps> = ({ 
-  onSend, 
-  onCancel, 
-  isInFlight, 
+const Composer = forwardRef<ComposerHandle, ComposerProps>(({
+  onSend,
+  onCancel,
+  isInFlight,
   codeModeEnabled = false,
   models,
   currentQuery,
   setCurrentQuery
-}) => {
+}, ref) => {
   const [selectedProvider, setSelectedProvider] = useState<string | undefined>();
   const [selectedModel, setSelectedModel] = useState<string | undefined>();
+  const textAreaRef = useRef<TextAreaRef>(null);
+
+  useImperativeHandle(ref, () => ({ focus: () => textAreaRef.current?.focus() }));
+
+  // On load, and again each time an answer finishes and the textarea is enabled.
+  useEffect(() => {
+    if (!isInFlight) {
+      textAreaRef.current?.focus();
+    }
+  }, [isInFlight]);
 
   const handleProviderChange = (provider: string) => {
     setSelectedProvider(provider);
@@ -65,45 +80,47 @@ const Composer: React.FC<ComposerProps> = ({
   return (
     <div className="composer-container">
       <div className="composer-pill">
+        <Input.TextArea
+          ref={textAreaRef}
+          value={currentQuery}
+          onChange={(e) => setCurrentQuery(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="Ask Recon AI about your cluster..."
+          autoSize={{ minRows: 1, maxRows: 6 }}
+          disabled={isInFlight}
+          className="composer-textarea"
+          bordered={false}
+        />
         <div className="composer-toolbar">
-          <ModelPicker 
-            models={models} 
+          <ModelPicker
+            models={models}
             selectedProvider={selectedProvider}
-            selectedModel={selectedModel} 
+            selectedModel={selectedModel}
             onProviderChange={handleProviderChange}
-            onModelChange={setSelectedModel} 
-            disabled={isInFlight} 
-          />
-        </div>
-        <div className="composer-input-wrapper">
-          <Input.TextArea
-            value={currentQuery}
-            onChange={(e) => setCurrentQuery(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Ask Recon AI about your cluster..."
-            autoSize={{ minRows: 1, maxRows: 6 }}
+            onModelChange={setSelectedModel}
             disabled={isInFlight}
-            className="composer-textarea"
-            bordered={false}
           />
           <div className="composer-actions">
+            <span className="composer-hint">Enter to send, Shift+Enter for a new line</span>
             {isInFlight ? (
-              <Button 
-                type="primary" 
-                danger 
-                icon={<StopOutlined />} 
+              <Button
+                type="primary"
+                danger
+                icon={<StopOutlined />}
                 onClick={onCancel}
                 shape="circle"
                 className="stop-btn"
+                aria-label="Stop generating"
               />
             ) : (
-              <Button 
-                type="primary" 
-                icon={<SendOutlined />} 
+              <Button
+                type="primary"
+                icon={<SendOutlined />}
                 onClick={handleSend}
                 disabled={!currentQuery.trim()}
                 shape="circle"
                 className="send-btn"
+                aria-label="Send message"
               />
             )}
           </div>
@@ -114,6 +131,8 @@ const Composer: React.FC<ComposerProps> = ({
       </div>
     </div>
   );
-};
+});
+
+Composer.displayName = 'Composer';
 
 export default Composer;

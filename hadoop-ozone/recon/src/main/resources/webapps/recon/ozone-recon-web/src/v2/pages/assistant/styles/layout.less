@@ -1,0 +1,406 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+.recon-ai-mark {
+  &.active .spark-group {
+    animation: sparkPulse 1.5s ease-in-out infinite;
+  }
+}
+
+// Page canvas: near-white surface, a slow teal/green aurora and a faint dot grid behind the content.
+.assistant-page-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background: @color-canvas;
+  color: @color-text;
+  font-family: @font-sans;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -20%;
+    right: -20%;
+    bottom: -20%;
+    left: -20%;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(40% 35% at 18% 14%, rgba(77, 207, 76, 0.1), transparent 70%),
+      radial-gradient(45% 40% at 86% 8%, rgba(34, 68, 82, 0.1), transparent 70%),
+      radial-gradient(40% 40% at 62% 100%, rgba(77, 207, 76, 0.06), transparent 70%);
+    animation: auroraDrift 28s ease-in-out infinite alternate;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: radial-gradient(rgba(20, 35, 41, 0.08) 1px, transparent 1px);
+    background-size: 22px 22px;
+    -webkit-mask-image: linear-gradient(to bottom, #000, transparent 70%);
+    mask-image: linear-gradient(to bottom, #000, transparent 70%);
+  }
+
+  > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  &.assistant-loading {
+    align-items: center;
+    justify-content: center;
+
+    .loading-mark {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      background: @ai-gradient;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 24px rgba(77, 207, 76, 0.25);
+      animation: markPulse 1.6s ease-in-out infinite;
+    }
+  }
+}
+
+// Header
+.assistant-header {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 52px;
+  padding: 0 @gutter;
+  background: rgba(255, 255, 255, 0.85);
+  border-bottom: 1px solid @color-hairline-soft;
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .header-icon-wrapper {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: @ai-gradient;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(77, 207, 76, 0.25);
+  }
+
+  .header-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: @color-teal-dark;
+    letter-spacing: -0.01em;
+  }
+
+  .alpha-tag {
+    margin: 0;
+    border-radius: 10px;
+    background: rgba(77, 207, 76, 0.1);
+    color: @color-green-ink;
+    border: 1px solid rgba(77, 207, 76, 0.3);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
+  }
+
+  .mode-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 10px;
+    border: 1px solid @color-hairline;
+    border-radius: 11px;
+    background: @color-surface;
+    color: @color-text-muted;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: default;
+
+    &.code-mode {
+      color: @color-teal-dark;
+      border-color: rgba(77, 207, 76, 0.45);
+      background: rgba(77, 207, 76, 0.08);
+
+      &::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: @color-green-brand;
+      }
+    }
+  }
+
+  .new-chat-btn {
+    border-radius: 8px;
+    border-color: @color-hairline;
+    color: @color-teal-dark;
+    font-weight: 500;
+    transition: border-color @dur-fast @ease, color @dur-fast @ease, box-shadow @dur-fast @ease;
+
+    &:hover,
+    &:focus {
+      border-color: @color-teal-panel;
+      color: @color-teal-panel;
+      box-shadow: @shadow-sm;
+    }
+  }
+}
+
+// Body: the empty state centers hero, composer and suggestions; once there are messages the same
+// composer element is docked below the scrolling conversation.
+.assistant-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+
+  &.is-empty {
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 6vh;
+    overflow-y: auto;
+
+    .empty-state-hero {
+      order: 0;
+    }
+
+    .composer-container {
+      order: 1;
+    }
+
+    .seed-prompts-grid {
+      order: 2;
+    }
+  }
+}
+
+.assistant-chat-area {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+// Empty state
+.empty-state-hero {
+  width: 100%;
+  max-width: @column-width + 2 * @gutter;
+  padding: 0 @gutter 20px;
+  box-sizing: border-box;
+  text-align: center;
+  animation: fadeUp @dur-slow @ease both;
+
+  .hero-orb {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: @ai-gradient;
+    margin: 0 auto 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    box-shadow: 0 8px 24px rgba(77, 207, 76, 0.25);
+  }
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: @color-teal-dark;
+  }
+
+  p {
+    margin: 0 auto;
+    max-width: 480px;
+    font-size: 15px;
+    color: @color-text-muted;
+  }
+}
+
+.seed-prompts-grid {
+  width: 100%;
+  max-width: @column-width + 2 * @gutter;
+  padding: 8px @gutter 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.seed-prompt-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  background: @color-surface;
+  border: 1px solid @color-hairline-soft;
+  border-radius: 12px;
+  box-shadow: @shadow-sm;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: fadeUp @dur-slow @ease both;
+  transition: transform @dur-base @ease, box-shadow @dur-base @ease, border-color @dur-base @ease;
+
+  &:hover,
+  &:focus-visible {
+    transform: translateY(-2px);
+    border-color: rgba(77, 207, 76, 0.45);
+    box-shadow: @shadow-md;
+    outline: none;
+  }
+
+  .chip-icon {
+    margin-top: 1px;
+    font-size: 17px;
+    color: @color-green-brand;
+  }
+
+  .chip-content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .chip-label {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: @color-teal-dark;
+  }
+
+  .chip-prompt {
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: @color-text-muted;
+  }
+
+  .chip-arrow {
+    display: flex;
+    align-items: center;
+    height: 20px;
+    color: @color-green-brand;
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity @dur-base @ease, transform @dur-base @ease;
+  }
+
+  &:hover .chip-arrow,
+  &:focus-visible .chip-arrow {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+// Disabled and not-configured states
+.disabled-state-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: @gutter;
+
+  .disabled-card {
+    max-width: 480px;
+    padding: 36px 40px;
+    text-align: center;
+    background: @color-surface;
+    border: 1px solid @color-hairline-soft;
+    border-radius: 16px;
+    box-shadow: @shadow-md;
+    animation: fadeUp @dur-slow @ease both;
+  }
+
+  .disabled-icon {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: @color-warn-bg;
+    border: 1px solid @color-warn-border;
+    color: @color-warn-ink;
+    font-size: 22px;
+  }
+
+  .disabled-title {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 600;
+    color: @color-teal-dark;
+  }
+
+  .disabled-subtitle {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: @color-text-muted;
+  }
+}
+
+@media (max-width: @breakpoint-mobile) {
+  .assistant-header {
+    padding: 0 @gutter-mobile;
+  }
+
+  .assistant-body.is-empty {
+    justify-content: flex-start;
+    padding-top: 6vh;
+  }
+
+  .empty-state-hero,
+  .seed-prompts-grid {
+    padding-left: @gutter-mobile;
+    padding-right: @gutter-mobile;
+  }
+
+  .seed-prompts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .disabled-state-container .disabled-card {
+    padding: 28px 20px;
+  }
+}

@@ -18,12 +18,12 @@
 
 import React from 'react';
 import { SEED_PROMPTS } from '@/v2/constants/chatbot.constants';
-import { 
-  HeartOutlined, 
-  PieChartOutlined, 
-  DatabaseOutlined, 
+import {
+  HeartOutlined,
+  PieChartOutlined,
+  DatabaseOutlined,
   ScheduleOutlined,
-  ClusterOutlined, 
+  ClusterOutlined,
   DeploymentUnitOutlined,
   ArrowRightOutlined
 } from '@ant-design/icons';
@@ -45,38 +45,40 @@ const getIcon = (iconName: string) => {
   }
 };
 
+/**
+ * Renders the hero and the suggestions as two siblings of the composer (no wrapper), so the layout can place the
+ * composer between them without remounting it.
+ */
 const EmptyState: React.FC<EmptyStateProps> = ({ onPromptClick }) => {
   return (
-    <div className="empty-state-container">
+    <>
       <div className="empty-state-hero">
         <div className="hero-orb">
-          <ReconAIMark size={40} />
+          <ReconAIMark size={32} />
         </div>
         <h2>Welcome to Recon AI</h2>
         <p>Ask questions about your Ozone cluster's health, capacity, and metadata.</p>
       </div>
-      
+
       <div className="seed-prompts-grid">
         {SEED_PROMPTS.map((item, index) => (
-          <div 
-            key={index} 
-            className="seed-prompt-chip" 
+          <button
+            type="button"
+            key={index}
+            className="seed-prompt-chip"
+            style={{ animationDelay: `${index * 50}ms` }}
             onClick={() => onPromptClick(item.prompt)}
           >
-            <div className="chip-icon">
-              {getIcon(item.icon)}
-            </div>
-            <div className="chip-content">
+            <span className="chip-icon">{getIcon(item.icon)}</span>
+            <span className="chip-content">
               <span className="chip-label">{item.label}</span>
               <span className="chip-prompt">{item.prompt}</span>
-            </div>
-            <div className="chip-arrow">
-              <ArrowRightOutlined />
-            </div>
-          </div>
+            </span>
+            <span className="chip-arrow"><ArrowRightOutlined /></span>
+          </button>
         ))}
       </div>
-    </div>
+    </>
   );
 };
 

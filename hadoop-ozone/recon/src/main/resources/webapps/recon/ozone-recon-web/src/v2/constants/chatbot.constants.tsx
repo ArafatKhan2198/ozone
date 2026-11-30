@@ -31,9 +31,9 @@ export const CODE_MODE_SANDBOX_MESSAGE = 'Code Mode could not start its sandbox.
   + 'WebAssembly (for example through a Content-Security-Policy). Use Standard Mode or ask your administrator.';
 export const CODE_MODE_PARTIAL_WARNING = 'This answer used a partial scan.';
 export const CODE_MODE_STEP_TEXT = {
-  generating: 'Writing a program...',
-  running: 'Running the program...',
-  summarizing: 'Summarizing the result...',
+  generating: 'Searching for the right tools...',
+  running: 'Executing tools...',
+  summarizing: 'Summarizing tool output...',
   fallback: 'Code Mode could not run; answering in Standard Mode...'
 };
 

@@ -18,21 +18,41 @@
 
 import React from 'react';
 import { Button, Tooltip } from 'antd';
-import { CopyOutlined, CheckOutlined, UserOutlined, ReloadOutlined } from '@ant-design/icons';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { CopyOutlined, CheckOutlined, ReloadOutlined } from '@ant-design/icons';
 import { ChatMessage } from '@/v2/types/chatbot.types';
 import classNames from 'classnames';
 import { copyToClipboard } from '@/utils/clipboard';
 import ReconAIMark from './ReconAIMark';
 import CodeDetails from './CodeDetails';
+import MarkdownContent from './MarkdownContent';
 
 interface MessageBubbleProps {
   message: ChatMessage;
+  isLatest?: boolean;
   onRegenerate?: () => void;
 }
 
-const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRegenerate }) => {
+function formatDuration(ms: number): string {
+  const seconds = ms / 1000;
+  if (seconds < 60) {
+    return `${seconds.toFixed(1)}s`;
+  }
+  return `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
+}
+
+/** Only fields the message has are shown, so answers saved before these fields existed still render. */
+function answerMetadata(message: ChatMessage): string[] {
+  const toolTotal = Object.values(message.toolCalls ?? {}).reduce((sum, count) => sum + count, 0);
+  const mode = message.fallback ? 'Standard fallback' : message.code ? 'Code Mode' : 'Standard';
+  return [
+    mode,
+    message.model,
+    message.durationMs !== undefined ? formatDuration(message.durationMs) : undefined,
+    toolTotal > 0 ? `${toolTotal} tool ${toolTotal === 1 ? 'call' : 'calls'}` : undefined
+  ].filter((field): field is string => Boolean(field));
+}
+
+const MessageBubble: React.FC<MessageBubbleProps> = ({ message, isLatest = false, onRegenerate }) => {
   const [copied, setCopied] = React.useState(false);
   const [copyFailed, setCopyFailed] = React.useState(false);
 
@@ -49,52 +69,47 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, onRegenerate }) 
     }
   };
 
-  const isUser = message.role === 'user';
+  if (message.role === 'user') {
+    return (
+      <div className="message-turn user-turn">
+        <div className="message-text">{message.text}</div>
+      </div>
+    );
+  }
 
   return (
-    <div className={classNames('message-bubble-wrapper', { 'user-message': isUser, 'assistant-message': !isUser })}>
-      <div className="message-bubble-content">
-        <div className="message-avatar">
-          {isUser ? <UserOutlined /> : <ReconAIMark size={20} />}
-        </div>
-        <div className="message-bubble-body">
-          {isUser ? (
-            <div className="message-text">{message.text}</div>
-          ) : (
-            <div className="message-markdown">
-              <ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={['img']}>
-                {message.text}
-              </ReactMarkdown>
-              {message.fallback && <p className="message-fallback-note">Answered in Standard Mode</p>}
-              {message.code && (
-                <CodeDetails code={message.code} toolCalls={message.toolCalls} truncated={message.truncated} />
-              )}
-            </div>
-          )}
-        </div>
+    <div className={classNames('message-turn assistant-turn', { latest: isLatest })}>
+      <div className="turn-byline">
+        <ReconAIMark size={16} />
+        <span>Recon AI</span>
       </div>
-      {!isUser && (
+      <div className="message-markdown">
+        <MarkdownContent>{message.text}</MarkdownContent>
+        {message.fallback && <p className="message-fallback-note">Answered in Standard Mode</p>}
+        {message.code && (
+          <CodeDetails code={message.code} toolCalls={message.toolCalls} truncated={message.truncated} />
+        )}
+      </div>
+      <div className="message-footer">
+        <div className="message-meta">
+          {answerMetadata(message).map(field => <span key={field}>{field}</span>)}
+        </div>
         <div className="message-actions">
           <Tooltip title={copied ? 'Copied!' : copyFailed ? 'Copy failed' : 'Copy'}>
-            <Button 
-              type="text" 
-              size="small" 
-              icon={copied ? <CheckOutlined /> : <CopyOutlined />} 
+            <Button
+              type="text"
+              size="small"
+              icon={copied ? <CheckOutlined /> : <CopyOutlined />}
               onClick={handleCopy}
             />
           </Tooltip>
           {onRegenerate && (
             <Tooltip title="Regenerate">
-              <Button 
-                type="text" 
-                size="small" 
-                icon={<ReloadOutlined />} 
-                onClick={onRegenerate}
-              />
+              <Button type="text" size="small" icon={<ReloadOutlined />} onClick={onRegenerate} />
             </Tooltip>
           )}
         </div>
-      )}
+      </div>
     </div>
   );
 };

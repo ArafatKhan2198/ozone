@@ -28,6 +28,7 @@ import {
   ChatbotCodeGenerateRequest,
   ChatbotCodeGenerateResponse,
   ChatbotErrorResponse,
+  CodeModeProgressDetail,
   CodeModeStep
 } from '@/v2/types/chatbot.types';
 import { CodeRunner, HostTransport } from './CodeRunner';
@@ -74,7 +75,7 @@ function newUsage(): Usage {
   return { toolCalls: {}, truncated: false, budgetHit: false, serverFailure: false };
 }
 
-export type CodeModeProgress = (step: CodeModeStep, toolCalls: number) => void;
+export type CodeModeProgress = (step: CodeModeStep, toolCalls: number, detail?: CodeModeProgressDetail) => void;
 
 function totalCalls(usage: Usage): number {
   return Object.values(usage.toolCalls).reduce((sum, count) => sum + count, 0);
@@ -129,16 +130,24 @@ export async function runCodeModeTurn(
   signal: AbortSignal,
   onProgress: CodeModeProgress = () => undefined
 ): Promise<ChatbotChatResponse> {
-  onProgress('generating', 0);
+  let attempt: 1 | 2 = 1;
+  let code: string | undefined;
+  let usage = newUsage();
+  const progress = (step: CodeModeStep) => onProgress(step, totalCalls(usage), {
+    toolCalls: { ...usage.toolCalls },
+    code,
+    attempt
+  });
+  progress('generating');
   // 429 here is the per-user run cap; a tool call's 429 is the call budget and is not a fallback.
   const first = await post<ChatbotCodeGenerateResponse>(CHATBOT_ENDPOINTS.CODE_GENERATE, body, signal, [429]);
   if (first.kind === 'answer') {
     return { response: first.response, success: first.success };
   }
 
-  let { executionId, code } = first;
-  let usage = newUsage();
-  const reportRunning = () => onProgress('running', totalCalls(usage));
+  let executionId = first.executionId;
+  code = first.code;
+  const reportRunning = () => progress('running');
   let result: unknown;
   try {
     reportRunning();
@@ -164,13 +173,16 @@ export async function runCodeModeTurn(
       previousExecutionId: executionId,
       previousError: messageOf(error)
     };
-    onProgress('generating', 0);
+    attempt = 2;
+    usage = newUsage();
+    code = undefined;
+    progress('generating');
     const second = await post<ChatbotCodeGenerateResponse>(CHATBOT_ENDPOINTS.CODE_GENERATE, repair, signal, [429]);
     if (second.kind === 'answer') {
       return { response: second.response, success: second.success };
     }
-    ({ executionId, code } = second);
-    usage = newUsage();
+    executionId = second.executionId;
+    code = second.code;
     try {
       reportRunning();
       result = await runProgram(runner, executionId, code, usage, reportRunning);
@@ -188,7 +200,7 @@ export async function runCodeModeTurn(
     }
   }
 
-  onProgress('summarizing', totalCalls(usage));
+  progress('summarizing');
   const summary = await post<ChatbotChatResponse>(
     CHATBOT_ENDPOINTS.CODE_SUMMARIZE,
     { executionId, result },

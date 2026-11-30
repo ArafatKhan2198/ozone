@@ -82,4 +82,21 @@ export interface ChatMessage {
   truncated?: boolean;
   // Code Mode could not run, so Standard Mode answered.
   fallback?: boolean;
+  // Assistant answers: how long the request took, in milliseconds.
+  durationMs?: number;
+}
+
+export interface CodeModeProgressDetail {
+  // Live per-tool call counts for the current run.
+  toolCalls: Record<string, number>;
+  // The program, once generated.
+  code?: string;
+  // 2 means the first program failed and this is the repair run.
+  attempt: 1 | 2;
+}
+
+export interface CodeProgressState {
+  step: CodeModeStep;
+  calls: number;
+  detail?: CodeModeProgressDetail;
 }

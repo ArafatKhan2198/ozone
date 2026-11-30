@@ -1,0 +1,332 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+// Live execution panel shown while a question is being answered
+.execution-panel {
+  max-width: 560px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: @color-surface;
+  border: 1px solid @color-hairline-soft;
+  border-radius: 12px;
+  box-shadow: @shadow-sm;
+}
+
+.exec-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+}
+
+.exec-step {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: @color-text-faint;
+
+  &:not(:last-child) {
+    flex: 1 1 auto;
+
+    &::after {
+      content: '';
+      flex: 1;
+      min-width: 12px;
+      height: 1px;
+      margin: 0 10px;
+      background: @color-hairline;
+    }
+  }
+
+  .exec-step-marker {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid @color-hairline;
+    border-radius: 50%;
+    font-size: 10px;
+    color: #fff;
+    transition: background @dur-base @ease, border-color @dur-base @ease;
+  }
+
+  &.done {
+    color: @color-text-muted;
+
+    .exec-step-marker {
+      background: @color-green-brand;
+      border-color: @color-green-brand;
+    }
+
+    &::after {
+      background: @color-green-brand;
+    }
+  }
+
+  &.active {
+    color: @color-teal-dark;
+    font-weight: 600;
+
+    .exec-step-marker {
+      border-color: @color-green-brand;
+      background: rgba(77, 207, 76, 0.15);
+      animation: activePulse 1.6s ease-out infinite;
+    }
+  }
+}
+
+.exec-note {
+  align-self: flex-start;
+  padding: 2px 10px;
+  font-size: 12px;
+  color: @color-warn-ink;
+  background: @color-warn-bg;
+  border: 1px solid @color-warn-border;
+  border-radius: 10px;
+}
+
+.tool-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tool-chip {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid @color-hairline;
+  border-radius: 6px;
+  font-family: @font-mono;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  animation: fadeUp @dur-base @ease both;
+
+  .tool-chip-name {
+    padding: 2px 8px;
+    background: @color-surface-sunken;
+    color: @color-teal-dark;
+  }
+
+  .tool-chip-count {
+    min-width: 24px;
+    padding: 2px 7px;
+    text-align: center;
+    background: @color-teal-dark;
+    color: #fff;
+  }
+}
+
+.loading-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.loading-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: @color-text-muted;
+}
+
+.shimmer-text {
+  background: linear-gradient(90deg, @color-text-muted 0%, @color-text-muted 35%, @color-teal-dark 50%,
+    @color-text-muted 65%, @color-text-muted 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmerText 2.4s linear infinite;
+}
+
+.elapsed-pill {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: rgba(20, 35, 41, 0.05);
+  font-family: @font-mono;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: @color-text-muted;
+}
+
+.loading-warning {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #d46b08;
+  background: #fff7e6;
+  border: 1px solid #ffd591;
+  border-radius: 6px;
+}
+
+// Code Mode run card: tool calls and the program that produced the answer
+.message-program {
+  margin-top: 14px;
+  overflow: hidden;
+  background: @color-surface;
+  border: 1px solid @color-hairline;
+  border-radius: 10px;
+  font-size: 13px;
+
+  .run-card-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border: 0;
+    background: @color-surface-sunken;
+    font-family: inherit;
+    font-size: 13px;
+    text-align: left;
+    color: @color-teal-dark;
+    cursor: pointer;
+    transition: background @dur-fast @ease;
+
+    &:hover {
+      background: #edf2f3;
+    }
+
+    &:focus-visible {
+      outline: 2px solid @color-green-brand;
+      outline-offset: -2px;
+    }
+  }
+
+  .run-card-icon {
+    color: @color-text-muted;
+  }
+
+  .run-card-title {
+    flex: 1;
+    font-weight: 500;
+  }
+
+  .run-card-badge {
+    padding: 0 8px;
+    font-size: 11px;
+    line-height: 18px;
+    color: @color-warn-ink;
+    background: @color-warn-bg;
+    border: 1px solid @color-warn-border;
+    border-radius: 9px;
+  }
+
+  .run-card-chevron {
+    font-size: 11px;
+    color: @color-text-faint;
+    transition: transform @dur-base @ease;
+  }
+
+  // Collapsed content stays mounted and animates by grid row height.
+  .run-card-body {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition: grid-template-rows @dur-base @ease, visibility 0s linear @dur-base;
+  }
+
+  .run-card-body-inner {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  &.open {
+    .run-card-chevron {
+      transform: rotate(180deg);
+    }
+
+    .run-card-body {
+      grid-template-rows: 1fr;
+      visibility: visible;
+      transition: grid-template-rows @dur-base @ease, visibility 0s;
+    }
+  }
+
+  .run-card-section {
+    padding: 12px;
+
+    & + .run-card-section {
+      padding-top: 0;
+    }
+
+    .code-block {
+      margin: 0;
+    }
+  }
+
+  .run-card-label {
+    margin-bottom: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: @color-text-faint;
+  }
+
+  .message-program-tools {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-family: @font-mono;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+
+    li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 120px;
+      align-items: center;
+      gap: 12px;
+      color: @color-teal-dark;
+    }
+  }
+
+  .tool-bar {
+    height: 6px;
+    overflow: hidden;
+    background: #eaeff1;
+    border-radius: 3px;
+  }
+
+  .tool-bar-fill {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, @color-teal-panel, @color-green-brand);
+    border-radius: 3px;
+  }
+}
+
+@media (max-width: @breakpoint-mobile) {
+  .exec-steps {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .message-program .message-program-tools li {
+    grid-template-columns: minmax(0, 1fr) 72px;
+  }
+}

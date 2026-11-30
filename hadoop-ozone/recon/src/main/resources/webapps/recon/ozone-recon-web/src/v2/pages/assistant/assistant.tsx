@@ -16,19 +16,20 @@
  * limitations under the License.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import classNames from 'classnames';
 import { useApiData } from '@/v2/hooks/useAPIData.hook';
 import { showDataFetchError } from '@/utils/common';
 import { ChatbotHealthResponse, ChatbotModelsResponse } from '@/v2/types/chatbot.types';
 import { CHATBOT_ENDPOINTS } from '@/v2/constants/chatbot.constants';
 import { useChat } from '@/v2/hooks/useChat.hook';
-import { Spin, Button, Tag } from 'antd';
+import { Button, Tag, Tooltip } from 'antd';
 import { ClearOutlined } from '@ant-design/icons';
 
 import DisabledState from './components/DisabledState';
 import EmptyState from './components/EmptyState';
 import MessageList from './components/MessageList';
-import Composer from './components/Composer';
+import Composer, { ComposerHandle } from './components/Composer';
 
 import './assistant.less';
 
@@ -37,6 +38,7 @@ import ReconAIMark from './components/ReconAIMark';
 const Assistant: React.FC = () => {
   const [isHealthLoaded, setIsHealthLoaded] = useState(false);
   const [isModelsLoaded, setIsModelsLoaded] = useState(false);
+  const composerRef = useRef<ComposerHandle>(null);
 
   const healthData = useApiData<ChatbotHealthResponse>(
     CHATBOT_ENDPOINTS.HEALTH,
@@ -85,8 +87,10 @@ const Assistant: React.FC = () => {
 
   if (!isHealthLoaded || (healthData.data.enabled && healthData.data.llmClientAvailable && !isModelsLoaded)) {
     return (
-      <div className="assistant-page-container" style={{ alignItems: 'center', justifyContent: 'center' }}>
-        <Spin size="large" />
+      <div className="assistant-page-container assistant-loading" role="status" aria-label="Loading Recon AI">
+        <div className="loading-mark">
+          <ReconAIMark size={36} active={true} />
+        </div>
       </div>
     );
   }
@@ -109,6 +113,7 @@ const Assistant: React.FC = () => {
 
   const handlePromptClick = (prompt: string) => {
     setCurrentQuery(prompt);
+    composerRef.current?.focus();
   };
 
   const handleRetry = () => {
@@ -130,24 +135,31 @@ const Assistant: React.FC = () => {
     }
   };
 
+  const isEmpty = messages.length === 0;
+  const codeModeEnabled = healthData.data.codeModeEnabled === true;
+
   return (
     <div className="assistant-page-container">
       <div className="assistant-header">
         <div className="header-left">
           <div className="header-icon-wrapper">
-            <ReconAIMark size={24} active={isInFlight} />
+            <ReconAIMark size={18} active={isInFlight} />
           </div>
-          <div className="header-text">
-            <div className="header-title-row">
-              <h1 className="header-title">Recon AI</h1>
-              <Tag className="alpha-tag">Alpha</Tag>
-            </div>
-            <div className="header-subtitle">Your intelligent cluster assistant</div>
-          </div>
+          <h1 className="header-title">Recon AI</h1>
+          <Tag className="alpha-tag">Alpha</Tag>
+          <Tooltip
+            title={codeModeEnabled
+              ? 'Recon writes a program that runs in your browser sandbox to answer questions over many API calls.'
+              : 'Recon picks the Recon APIs to call, then summarizes the results.'}
+          >
+            <span className={classNames('mode-chip', { 'code-mode': codeModeEnabled })}>
+              {codeModeEnabled ? 'Code Mode' : 'Standard'}
+            </span>
+          </Tooltip>
         </div>
-        {messages.length > 0 && (
-          <Button 
-            icon={<ClearOutlined />} 
+        {!isEmpty && (
+          <Button
+            icon={<ClearOutlined />}
             onClick={clearMessages}
             type="default"
             className="new-chat-btn"
@@ -157,11 +169,11 @@ const Assistant: React.FC = () => {
           </Button>
         )}
       </div>
-      <div className="assistant-chat-area">
-        {messages.length === 0 ? (
+      <div className={classNames('assistant-body', isEmpty ? 'is-empty' : 'has-messages')}>
+        {isEmpty ? (
           <EmptyState onPromptClick={handlePromptClick} />
         ) : (
-          <MessageList 
+          <MessageList
             messages={messages}
             isInFlight={isInFlight}
             elapsedSeconds={elapsedSeconds}
@@ -171,16 +183,17 @@ const Assistant: React.FC = () => {
             onRegenerate={handleRegenerate}
           />
         )}
+        <Composer
+          ref={composerRef}
+          onSend={sendMessage}
+          onCancel={cancelRequest}
+          isInFlight={isInFlight}
+          codeModeEnabled={healthData.data.codeModeEnabled}
+          models={modelsData.data.models}
+          currentQuery={currentQuery}
+          setCurrentQuery={setCurrentQuery}
+        />
       </div>
-      <Composer 
-        onSend={sendMessage}
-        onCancel={cancelRequest}
-        isInFlight={isInFlight}
-        codeModeEnabled={healthData.data.codeModeEnabled}
-        models={modelsData.data.models}
-        currentQuery={currentQuery}
-        setCurrentQuery={setCurrentQuery}
-      />
     </div>
   );
 };

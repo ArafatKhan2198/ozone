@@ -69,7 +69,7 @@ const ModelPicker: React.FC<ModelPickerProps> = ({
   }, [selectedProvider, groupedModels]);
 
   return (
-    <div style={{ display: 'flex', gap: '8px' }}>
+    <div className="model-picker-group">
       <Select
         value={selectedProvider || DEFAULT_MODEL_SENTINEL}
         onChange={onProviderChange}

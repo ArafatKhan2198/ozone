@@ -24,7 +24,7 @@ import {
   ChatbotChatResponse,
   ChatbotErrorResponse,
   ChatbotHistoryTurn,
-  CodeModeStep
+  CodeProgressState
 } from '@/v2/types/chatbot.types';
 import {
   CHATBOT_ENDPOINTS,
@@ -54,7 +54,7 @@ export const useChat = () => {
   const [isInFlight, setIsInFlight] = useState(false);
   const isInFlightRef = useRef(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [codeProgress, setCodeProgress] = useState<{ step: CodeModeStep; calls: number } | undefined>();
+  const [codeProgress, setCodeProgress] = useState<CodeProgressState | undefined>();
   const [errorBubble, setErrorBubble] = useState<string | null>(null);
   const [currentQuery, setCurrentQuery] = useState('');
 
@@ -169,6 +169,7 @@ export const useChat = () => {
       requestBody.model = model;
     }
 
+    const startedAt = Date.now();
     let request: Promise<{ data: ChatbotChatResponse }>;
     let fellBack = false;
     if (codeMode) {
@@ -182,7 +183,7 @@ export const useChat = () => {
         requestBody,
         runner,
         controller.signal,
-        (step, calls) => setCodeProgress({ step, calls })
+        (step, calls, detail) => setCodeProgress({ step, calls, detail })
       ).then(data => ({ data })).catch(async (error) => {
         // Code Mode cannot answer this question (not a cancel, not a budget limit): Standard Mode retries it.
         if (!(error instanceof CodeModeFallback) || controller.signal.aborted) {
@@ -215,6 +216,9 @@ export const useChat = () => {
         role: 'assistant',
         text: data.response,
         timestamp: Date.now(),
+        durationMs: Date.now() - startedAt,
+        model: model !== DEFAULT_MODEL_SENTINEL ? model : undefined,
+        provider: provider !== DEFAULT_MODEL_SENTINEL ? provider : undefined,
         code: data.code,
         toolCalls: data.toolCalls,
         truncated: data.truncated,

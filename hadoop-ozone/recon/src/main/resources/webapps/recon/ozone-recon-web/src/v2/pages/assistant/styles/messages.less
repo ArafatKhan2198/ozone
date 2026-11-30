@@ -1,0 +1,217 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+.message-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 @gutter;
+  scroll-behavior: smooth;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: rgba(20, 35, 41, 0.15);
+    border-radius: 3px;
+  }
+}
+
+// One reading column
+.message-list {
+  max-width: @column-width;
+  margin: 0 auto;
+  padding: 16px 0 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+.message-turn {
+  min-width: 0;
+  animation: fadeUp @dur-slow @ease both;
+}
+
+// The user turn is a compact right-aligned pill.
+.user-turn {
+  display: flex;
+  justify-content: flex-end;
+  margin: 20px 0 10px;
+
+  .message-text {
+    max-width: 80%;
+    padding: 9px 16px;
+    background: #e8eef0;
+    color: @color-teal-dark;
+    border-radius: 18px 18px 6px 18px;
+    font-size: 15px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+}
+
+// The assistant turn is borderless prose.
+.assistant-turn {
+  margin: 8px 0 20px;
+
+  .turn-byline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: @color-text-muted;
+
+    .recon-ai-mark {
+      color: @color-teal-panel;
+    }
+  }
+
+  .message-fallback-note {
+    display: inline-block;
+    margin: 10px 0 0;
+    padding: 2px 10px;
+    font-size: 12px;
+    color: @color-warn-ink;
+    background: @color-warn-bg;
+    border: 1px solid @color-warn-border;
+    border-radius: 10px;
+  }
+}
+
+.message-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+  margin-top: 8px;
+
+  .message-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    font-size: 12px;
+    color: @color-text-faint;
+    font-variant-numeric: tabular-nums;
+
+    span + span::before {
+      content: '\00b7';
+      margin: 0 7px;
+    }
+  }
+
+  .message-actions {
+    display: flex;
+    gap: 2px;
+    opacity: 0;
+    transition: opacity @dur-base @ease;
+
+    .ant-btn {
+      color: @color-text-faint;
+
+      &:hover {
+        color: @color-teal-dark;
+      }
+    }
+  }
+}
+
+// Actions show on hover or keyboard focus, and stay visible on the latest answer.
+.assistant-turn:hover .message-actions,
+.assistant-turn:focus-within .message-actions,
+.assistant-turn.latest .message-actions {
+  opacity: 1;
+}
+
+.error-bubble {
+  .error-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    background: #fff2f0;
+    border: 1px solid #ffccc7;
+    border-radius: 12px;
+  }
+
+  .error-icon {
+    margin-top: 2px;
+    font-size: 18px;
+    color: #cf1322;
+  }
+
+  .error-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .error-text {
+    font-size: 14px;
+    line-height: 1.55;
+    color: #a8071a;
+    white-space: pre-line;
+    word-break: break-word;
+  }
+}
+
+.jump-to-latest {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  color: @color-teal-dark;
+  border-color: @color-hairline;
+  box-shadow: @shadow-md;
+  animation: fadeUp @dur-base @ease both;
+}
+
+.code-mode-partial-warning {
+  margin-top: 12px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: @color-warn-ink;
+  background: @color-warn-bg;
+  border: 1px solid @color-warn-border;
+  border-radius: 8px;
+}
+
+@media (max-width: @breakpoint-mobile) {
+  .message-scroll {
+    padding: 0 @gutter-mobile;
+  }
+
+  .user-turn .message-text {
+    max-width: 92%;
+  }
+
+  // No hover on touch screens.
+  .message-footer .message-actions {
+    opacity: 1;
+  }
+}

@@ -17,32 +17,34 @@
  */
 
 import React from 'react';
-import { Result } from 'antd';
+import { ExclamationCircleOutlined } from '@ant-design/icons';
 
 interface DisabledStateProps {
   reason: 'disabled' | 'not-configured';
 }
 
-const DisabledState: React.FC<DisabledStateProps> = ({ reason }) => {
-  if (reason === 'disabled') {
-    return (
-      <div className="disabled-state-container">
-        <Result
-          status="warning"
-          title="Recon AI is Disabled"
-          subTitle="The chatbot feature is currently disabled in the server configuration. Please contact your administrator to enable it."
-        />
-      </div>
-    );
+const MESSAGES = {
+  disabled: {
+    title: 'Recon AI is Disabled',
+    subTitle: 'The chatbot feature is currently disabled in the server configuration. '
+      + 'Please contact your administrator to enable it.'
+  },
+  'not-configured': {
+    title: 'Recon AI is Not Configured',
+    subTitle: 'The chatbot feature is enabled, but no LLM client is available. '
+      + 'Please check your API keys and provider configuration.'
   }
+};
 
+const DisabledState: React.FC<DisabledStateProps> = ({ reason }) => {
+  const { title, subTitle } = MESSAGES[reason];
   return (
     <div className="disabled-state-container">
-      <Result
-        status="warning"
-        title="Recon AI is Not Configured"
-        subTitle="The chatbot feature is enabled, but no LLM client is available. Please check your API keys and provider configuration."
-      />
+      <div className="disabled-card">
+        <div className="disabled-icon"><ExclamationCircleOutlined /></div>
+        <h2 className="disabled-title">{title}</h2>
+        <p className="disabled-subtitle">{subTitle}</p>
+      </div>
     </div>
   );
 };

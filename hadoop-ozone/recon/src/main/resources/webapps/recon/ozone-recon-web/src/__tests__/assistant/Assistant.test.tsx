@@ -444,7 +444,11 @@ describe('Assistant Tests', () => {
       expect(screen.getByText('Program (1 tool call)')).toBeInTheDocument();
       expect(screen.getByText('api_v1_datanodes × 1')).toBeInTheDocument();
       expect(screen.queryByText(CODE_MODE_PARTIAL_WARNING)).toBeNull();
-      expect(screen.getByText('return 3;')).toBeInTheDocument();
+      // Highlighting splits the program into spans, so read the whole <pre>.
+      expect(document.querySelector('.message-program pre')).toHaveTextContent('return 3;');
+      const meta = document.querySelector('.message-meta');
+      expect(meta).toHaveTextContent('Code Mode');
+      expect(meta).toHaveTextContent('1 tool call');
       expect(seen).toHaveLength(1);
     });
 
@@ -488,7 +492,7 @@ describe('Assistant Tests', () => {
       expect(seen).toHaveLength(2);
       expect(seen[1].previousExecutionId).toBe('e1');
       expect(seen[1].previousError).toBe('boom');
-      expect(screen.getByText('return 3;')).toBeInTheDocument();
+      expect(document.querySelector('.message-program pre')).toHaveTextContent('return 3;');
     });
 
     it('falls back to Standard Mode when the repaired program fails too', async () => {
@@ -508,6 +512,7 @@ describe('Assistant Tests', () => {
 
       await waitFor(() => expect(screen.getByText('Answered in Standard Mode')).toBeVisible());
       expect(screen.getByText(/This is a/)).toBeVisible();
+      expect(document.querySelector('.message-meta')).toHaveTextContent('Standard fallback');
       expect(runMock).toHaveBeenCalledTimes(2);
     });
 
@@ -533,8 +538,14 @@ describe('Assistant Tests', () => {
 
       await sendQuestion('How many datanodes?');
 
-      await waitFor(() => expect(screen.getByText('Running the program... (1 tool call)')).toBeVisible());
+      await waitFor(() => expect(screen.getByText('Executing tools... (1 tool call)')).toBeVisible());
       expect(screen.queryByText(/may time out/)).toBeNull();
+      // The live panel shows the real step and a chip per tool with its running count.
+      expect(document.querySelector('.exec-step.active')).toHaveTextContent('Execute tools');
+      expect(document.querySelector('.exec-step.done')).toHaveTextContent('Search tools');
+      // The live panel never talks about code.
+      expect(document.querySelector('.loading-bubble')).not.toHaveTextContent(/program|code/i);
+      expect(document.querySelector('.tool-chip')).toHaveTextContent('api_v1_datanodes1');
 
       release();
       await waitFor(() => expect(screen.getByText('There are 3 datanodes.')).toBeVisible());
@@ -657,11 +668,11 @@ describe('Assistant Tests', () => {
 
       await sendQuestion('How many datanodes?');
 
-      await waitFor(() => expect(screen.getByText('Running the program...')).toBeVisible());
+      await waitFor(() => expect(screen.getByText('Executing tools...')).toBeVisible());
       await userEvent.click(screen.getByRole('button', { name: /stop/i }));
 
       expect(cancelMock).toHaveBeenCalled();
-      await waitFor(() => expect(screen.queryByText('Running the program...')).toBeNull());
+      await waitFor(() => expect(screen.queryByText('Executing tools...')).toBeNull());
       expect(summarizeCalls).toBe(0);
     });
   });

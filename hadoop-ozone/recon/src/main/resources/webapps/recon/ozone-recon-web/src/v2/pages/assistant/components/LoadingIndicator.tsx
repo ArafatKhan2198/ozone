@@ -17,18 +17,31 @@
  */
 
 import React, { useMemo } from 'react';
+import classNames from 'classnames';
+import { CheckOutlined } from '@ant-design/icons';
 import ReconAIMark from './ReconAIMark';
 import { CODE_MODE_STEP_TEXT, LOADING_STAGES } from '@/v2/constants/chatbot.constants';
-import { CodeModeStep } from '@/v2/types/chatbot.types';
+import { CodeProgressState } from '@/v2/types/chatbot.types';
 
 interface LoadingIndicatorProps {
   elapsedSeconds: number;
-  codeProgress?: { step: CodeModeStep; calls: number };
+  codeProgress?: CodeProgressState;
 }
+
+const CODE_STEPS = [
+  { key: 'generating', label: 'Search tools' },
+  { key: 'running', label: 'Execute tools' },
+  { key: 'summarizing', label: 'Summarize output' }
+];
 
 const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({ elapsedSeconds, codeProgress }) => {
   // Code Mode runs several requests, each with its own timeout, so the single-request warning does not apply.
   const isLong = !codeProgress && elapsedSeconds > 60;
+  const activeIndex = CODE_STEPS.findIndex(step => step.key === codeProgress?.step);
+  // The timeline shows real events, so it is only drawn for a Code Mode run that has not fallen back.
+  const showTimeline = activeIndex >= 0;
+  const detail = codeProgress?.detail;
+  const tools = Object.entries(detail?.toolCalls ?? {}).sort(([a], [b]) => a.localeCompare(b));
 
   const currentStageText = useMemo(() => {
     if (codeProgress) {
@@ -46,31 +59,53 @@ const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({ elapsedSeconds, cod
   }, [elapsedSeconds, codeProgress]);
 
   return (
-    <div className="message-bubble-wrapper assistant-message loading-bubble">
-      <div className="message-bubble-content">
-        <div className="message-avatar">
-          <ReconAIMark size={20} active={true} />
-        </div>
-        <div className="message-bubble-body">
-          <div className="skeleton-line"></div>
-          <div className="skeleton-line"></div>
-          <div className="skeleton-line short"></div>
-          
-          <div className="loading-status-row" role="status" aria-live="polite">
-            <span className="loading-text">{currentStageText}</span>
-            <div className="typing-dots">
-              <div className="dot"></div>
-              <div className="dot"></div>
-              <div className="dot"></div>
-            </div>
+    <div className="message-turn assistant-turn loading-bubble">
+      <div className="turn-byline">
+        <ReconAIMark size={16} active={true} />
+        <span>Recon AI</span>
+      </div>
+      <div className="execution-panel">
+        {showTimeline && (
+          <ol className="exec-steps">
+            {CODE_STEPS.map((step, index) => {
+              const state = index < activeIndex ? 'done' : index === activeIndex ? 'active' : 'pending';
+              return (
+                <li key={step.key} className={classNames('exec-step', state)}>
+                  <span className="exec-step-marker" aria-hidden="true">
+                    {state === 'done' && <CheckOutlined />}
+                  </span>
+                  <span className="exec-step-label">{step.label}</span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        {showTimeline && detail?.attempt === 2 && (
+          <div className="exec-note">Retrying with a different approach</div>
+        )}
+
+        {tools.length > 0 && (
+          <div className="tool-chips">
+            {tools.map(([name, count]) => (
+              <span className="tool-chip" key={name}>
+                <span className="tool-chip-name">{name}</span>
+                <span className="tool-chip-count">{count}</span>
+              </span>
+            ))}
           </div>
-          
-          {isLong && (
-            <div className="loading-warning">
-              This is taking longer than usual. The request may time out after 3 minutes.
-            </div>
-          )}
+        )}
+
+        <div className="loading-status-row" role="status" aria-live="polite">
+          <span className="loading-text shimmer-text">{currentStageText}</span>
+          <span className="elapsed-pill">{`${elapsedSeconds}s`}</span>
         </div>
+
+        {isLong && (
+          <div className="loading-warning">
+            This is taking longer than usual. The request may time out after 3 minutes.
+          </div>
+        )}
       </div>
     </div>
   );
