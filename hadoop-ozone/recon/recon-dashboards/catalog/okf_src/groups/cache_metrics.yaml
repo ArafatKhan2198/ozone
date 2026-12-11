@@ -1,0 +1,22 @@
+title: XceiverClient connection cache
+description: Hit, miss, load and size statistics of the XceiverClientManager client connection cache, reported by every process that creates one (OM, DataNode, S3 Gateway).
+tags: [client, cache, xceiver, om, datanode, s3g]
+aliases: [XceiverClientManager, client cache, connection cache, cache hit rate, gRPC client pool, Caffeine cache, cache eviction, cachename, client connection reuse]
+overview: |
+  CacheMetrics wraps Caffeine cache stats. Its only user is XceiverClientManager (one cache per instance, label cachename XceiverClientManager@hash), so the series show how well DataNode client connections are reused in the OM, DataNode and S3 Gateway processes that read or write blocks. hit_count, miss_count, eviction_count and load_* counts are cumulative since cache creation but exported as gauges; hit_rate and miss_rate cover the whole life of the cache.
+use_for:
+  - Client connection cache hit ratio per service
+  - Cache evictions (entries removed by the size limit or idle expiry)
+  - Number of cached client connections
+not:
+  - { term: "hit_rate as the recent hit ratio", why: "it is computed over the whole life of the cache", instead: "increase() of hit_count / (increase() of hit_count + increase() of miss_count)" }
+  - { term: "rate() on hit_count, miss_count, eviction_count", why: "they are typed as gauges (cumulative values)", instead: "increase() over the window" }
+  - { term: "avg() of hit_rate or size across cachename series", why: "every XceiverClientManager has its own cache, so an unweighted average hides the busy ones", instead: "chart per instance, or sum the increase() of hit and miss counts before dividing" }
+prefer:
+  - "For table caches in the OM and Recon use table_cache; this group is the client connection cache."
+never_update: []
+examples:
+  - { title: "Connection cache hit ratio per instance", expr: "sum by (instance) (increase(cache_metrics_hit_count[10m])) / (sum by (instance) (increase(cache_metrics_hit_count[10m])) + sum by (instance) (increase(cache_metrics_miss_count[10m])))", unit: percentunit }
+  - { title: "Evictions in the last 10 minutes per component", expr: "sum by (component) (increase(cache_metrics_eviction_count[10m]))", unit: short }
+  - { title: "Cached client connections per instance", expr: "sum by (instance) (cache_metrics_size)", unit: short }
+see_also: [table_cache, xceiver_server]

@@ -1,0 +1,35 @@
+title: Recon task processing
+description: How Recon buffers OM update events and how long each Recon task (container key mapper, file size count, namespace summary, OM table insight) takes to process them; reported by Recon.
+tags: [recon, task, om-sync, latency, backlog]
+aliases: [Recon task, task controller, event buffer, OM update events, reprocess, delta processing, ContainerKeyMapperTask, FileSizeCountTask, NSSummaryTask, OmTableInsightTask, Recon falling behind, task status]
+overview: |
+  ReconTaskControllerMetrics (updated by OMUpdateEventBuffer and ReconTaskControllerImpl) counts OM update events accepted into, dropped from and taken out of the Recon event buffer, and counts reprocess runs and their failures. ReconTaskMetrics (updated in ReconTaskControllerImpl) adds one set of metrics per task, the task name being part of the metric name: delta_processing_duration_<task> (time for one OM delta batch), delta_processing_success_<task> (batches processed), reprocess_duration_<task> (full rebuild, including executor queue time). ReconTaskStatusMetrics reads the Recon task status table at each scrape and gives the last run timestamp and last OM sequence number per task, labeled by type. Recon is a single instance.
+use_for:
+  - Is Recon keeping up with OM updates (queue size, buffered minus polled events, dropped events)
+  - Processing time and rate of OM delta batches per Recon task
+  - How long a full reprocess of each task takes and how often it runs
+  - Staleness of each Recon task (time since last run)
+  - Failed reprocess runs (checkpoint, execution, staged database)
+not:
+  - { term: "rate() on task_status_metrics_last_updated_seq_number", why: "it is a stored value, set to -1 after a failed run and 0 on reprocess, so it goes down", instead: "plot per task as is" }
+  - { term: "event_current_queue_size as an event count", why: "it counts event batches in the queue, not events", instead: "event_buffered_count minus total_event_count for events still queued" }
+  - { term: "a flat avg_time of a task as current activity", why: "avg_time keeps its last value while idle", instead: "read it together with rate of the matching num_ops" }
+prefer:
+  - "For OM to Recon sync fetch and full snapshot download use recon_sync; this group is the processing after the data arrives."
+  - "For the Recon container health task's own success, failure and duration use container_health."
+never_update:
+  - recon_task_metrics_num_tasks_tracked
+examples:
+  - title: "OM delta batches per second, namespace summary task"
+    expr: "sum(rate(recon_task_metrics_task_delta_processing_duration_ns_summary_task_num_ops[5m]))"
+    unit: ops
+  - title: "Delta batch processing time per task"
+    expr: '{__name__=~"recon_task_metrics_task_delta_processing_duration_.*_avg_time"}'
+    unit: ms
+  - title: "Events still waiting in the Recon buffer"
+    expr: "recon_task_controller_metrics_event_buffered_count - recon_task_controller_metrics_total_event_count"
+    unit: short
+  - title: "Time since each Recon task or sync last ran"
+    expr: "time() * 1000 - recon_task_status_metrics_last_updated_timestamp"
+    unit: ms
+see_also: [recon_sync, container_health, ns_summary]

@@ -1,0 +1,24 @@
+title: OM key lifecycle expiration
+description: Work done by the OM key lifecycle service that expires or moves keys and aborts old multipart uploads under bucket lifecycle rules. Reported by the OM; only the leader does the work.
+tags: [om, lifecycle, expiration, multipart, bucket]
+aliases: [lifecycle, bucket lifecycle, expiration rule, KeyLifecycleService, lifecycle configuration, expire keys, abort incomplete multipart upload, key expiry, lifecycle task, S3 lifecycle]
+overview: |
+  KeyLifecycleService on the OM runs one task per bucket per round, evaluates the bucket's lifecycle rules and deletes or renames expired keys and aborts stale multipart uploads. The counters (iterated, deleted, renamed, tasks) are cumulative since OM start and are exported as gauges. task_latency_ms is a rate stat that is sampled only for successful tasks. Only the OM running the service has non-zero values.
+use_for:
+  - How many keys and bytes lifecycle rules delete or rename over a time range
+  - Lifecycle task success, failure and skipped-because-still-running counts
+  - Duration of a bucket lifecycle task
+  - Keys, directories and multipart uploads scanned over a time range
+not:
+  - { term: "raw value of the num_* and size_* gauges as a current level", why: "they are cumulative since OM start and only grow", instead: "increase() over the window" }
+  - { term: "task_latency_ms_avg_time with rate()", why: "it is already an average and holds its last value while idle", instead: "plot as is; weight by rate of task_latency_ms_num_ops to combine OMs" }
+  - { term: "num_multipart_uploads_aborted as all aborts", why: "it is added only when a bucket task finishes successfully", instead: "treat as a lower bound when tasks fail" }
+prefer:
+  - "For the OM deletion services that purge deleted keys, use deleting_service."
+never_update: []
+examples:
+  - { title: "Keys deleted by lifecycle per hour", expr: "max(increase(key_lifecycle_service_metrics_num_key_deleted[1h]))", unit: short }
+  - { title: "Failed lifecycle tasks in the last hour", expr: "max(increase(key_lifecycle_service_metrics_num_failure_task[1h]))", unit: short }
+  - { title: "Lifecycle task duration per OM", expr: "max by (instance) (key_lifecycle_service_metrics_task_latency_ms_avg_time)", unit: ms }
+  - { title: "Bytes deleted by lifecycle in the last day", expr: "max(increase(key_lifecycle_service_metrics_size_key_deleted[1d]))", unit: bytes }
+see_also: [deleting_service, om_metrics]

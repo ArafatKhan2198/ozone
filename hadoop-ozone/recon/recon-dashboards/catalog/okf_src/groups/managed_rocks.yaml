@@ -1,0 +1,18 @@
+title: Managed RocksDB object leaks
+description: Counters of native RocksDB objects created and objects leaked without close, a native memory leak detector. Reported by every service that uses RocksDB (OM, SCM, DataNode, Recon).
+tags: [rocksdb, leak, native, memory]
+aliases: [RocksDB leak, native memory leak, managed object, ManagedRocksObjectMetrics, unclosed RocksObject, leaked objects, off-heap leak, RocksDB native object, GC without close]
+overview: |
+  ManagedRocksObjectMetrics counts native RocksDB wrapper objects created (total_managed_objects) and those that were garbage collected without being closed (total_leak_objects). Both are updated in each service JVM that wraps RocksDB. The leak counter should always stay 0.
+use_for:
+  - Alert on any managed RocksDB object leak
+  - Rate of native object creation per service
+not:
+  - { term: "total_managed_objects as live objects", why: "it is the total created since start, not currently alive", instead: "use only for creation rate" }
+prefer:
+  - "For RocksDB read counters use rdb_metrics; for engine internals use rocksdb."
+never_update: []
+examples:
+  - { title: "Leaked managed RocksDB objects in the last hour", expr: "sum by (component, instance) (increase(managed_rocks_object_metrics_total_leak_objects[1h]))", unit: short }
+  - { title: "Managed object creation per second per component", expr: "sum by (component) (rate(managed_rocks_object_metrics_total_managed_objects[5m]))", unit: ops }
+see_also: [rdb_metrics, rocksdb]

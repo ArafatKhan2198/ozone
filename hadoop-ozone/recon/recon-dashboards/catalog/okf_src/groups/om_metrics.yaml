@@ -1,0 +1,29 @@
+title: OM request counters
+description: Counts of Ozone Manager requests and failures per operation (key, bucket, volume, multipart upload, snapshot, tenant, trash, ACL) plus bucket, key and volume totals, reported by each OM.
+tags: [om, requests, keys, buckets, volumes, multipart]
+aliases: [OM operations, key create, key commit, key delete, key lookup, multipart upload, MPU, hsync, request failures, number of keys, number of buckets, tenant]
+overview: |
+  OMMetrics holds one counter per OM request type (num_<op>) and, for most of them, a matching num_<op>_fails counter, plus gauges for the number of volumes, buckets, keys, directories, files and snapshots. The counters are updated in the OM request classes (for example OMKeyCommitRequest, OMBucketCreateRequest, OMMultipartUploadCompleteRequest) and in OmMetadataReader for reads. Every OM reports them. num_<op> counts requests received, not successes; the per-operation counters also add one to a total (num_key_ops, num_bucket_ops, num_volume_ops, num_fs_ops, num_tenant_ops), so a total already contains its parts. Write requests are applied on every OM through Ratis and therefore have the same value on all OMs; read requests (lookup, list, info) are counted only on the OM that serves them.
+use_for:
+  - Request rate per operation, for example key commits, deletes or multipart completions per second
+  - Failure rate of an operation, compared with its request counter
+  - Committed data throughput (total_data_committed)
+  - Number of volumes, buckets and keys in the cluster
+  - Multipart upload, snapshot, tenant and trash operation activity
+  - Read load per OM (lookup, list, info, linearizable and follower reads)
+not:
+  - { term: "sum across OMs of a write counter (num_key_commits, num_key_deletes, num_bucket_creates, num_volume_creates, total_data_committed)", why: "every OM applies each Ratis log entry, so a sum triples the value", instead: "max(...) across OMs, or one OM" }
+  - { term: "sum across OMs of the gauges num_keys, num_buckets, num_volumes, num_dirs, num_files", why: "each OM holds the same metadata, so a sum counts everything once per OM", instead: "max(...) or one OM" }
+  - { term: "num_key_ops (or num_fs_ops) plus the per-operation counters", why: "the total already includes them, and a batch lifecycle or trash delete adds two", instead: "chart the total or the parts, not both added" }
+  - { term: "num_<op> as the success count", why: "it counts requests received, failures included", instead: "num_<op> minus num_<op>_fails, or chart the fails counter next to it" }
+prefer:
+  - "For OM request latency and the stages of key create or commit use om_performance; this group has counts only."
+  - "For snapshot directory size and defrag use om_snapshot; for lifecycle and trash service work use key_lifecycle."
+  - "For S3 Gateway request counts and latency per S3 API use s3_gateway; this group is the OM side."
+never_update: []
+examples:
+  - { title: "Key commits per second (cluster)", expr: "max(rate(om_metrics_num_key_commits[1m]))", unit: ops }
+  - { title: "Committed data throughput", expr: "max(rate(om_metrics_total_data_committed[1m]))", unit: Bps }
+  - { title: "Key lookups per second per OM", expr: "sum by (instance) (rate(om_metrics_num_key_lookup[1m]))", unit: ops }
+  - { title: "Number of buckets", expr: "max(om_metrics_num_buckets)", unit: short }
+see_also: [om_performance, om_client, om_snapshot, key_lifecycle, ozone_manager, s3_gateway]

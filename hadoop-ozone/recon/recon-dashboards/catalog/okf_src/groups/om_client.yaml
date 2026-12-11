@@ -1,0 +1,25 @@
+title: OM client protocol and client latency
+description: OM request counts and durations per request type as seen by the OM server, plus client-side OM RPC latency measured in client processes such as the S3 Gateway.
+tags: [om, client, rpc, latency, request]
+aliases: [OM request type, OM RPC by type, ServiceList latency, client side OM latency, OM concurrency, in flight requests, OmClientProtocol, S3 gateway to OM latency, requests per type, OM call duration]
+overview: |
+  Two sources share this group. om_client_protocol_counter, om_client_protocol_time and om_client_protocol_concurrency come from ProtocolMessageMetrics registered by OzoneManager as OmClientProtocol: they count and time every OM client request per request type (label type) on the OM that serves it, and track requests in flight. om_client_metrics_* come from OmClientMetrics, updated in the client JVM (S3 Gateway, shell, Freon) by OzoneManagerProtocolClientSideTranslatorPB, and hold one latency family per OM request type, built when the type is first called; they do not exist on the OM. Each family has num_ops and avg_time, per interval min and max, and 60 second percentile gauges with a window sample count.
+use_for:
+  - OM requests per second by request type
+  - Mean OM server time per request type
+  - Number of OM requests in flight
+  - Latency of OM calls as seen by a client such as the S3 Gateway
+not:
+  - { term: "rate() on om_client_protocol_concurrency", why: "Prometheus types it counter but it is an instantaneous value that goes up and down", instead: "plot as is, max by (instance)" }
+  - { term: "average the 60s percentile gauges of om_client_metrics across clients", why: "percentiles cannot be averaged", instead: "chart per instance, or max by (instance)" }
+  - { term: "rate() on the 60s_num_ops keys", why: "they are window sizes that reset on rollover", instead: "plot as is, or use as a weight" }
+prefer:
+  - "For per-step latency inside the OM (ACL, DB read, Ratis) use om_performance."
+  - "For OM RPC queue and processing time use rpc; for operation success and failure counters use om_metrics."
+never_update: []
+examples:
+  - { title: "OM requests per second by type", expr: "sum by (type) (rate(om_client_protocol_counter[1m]))", unit: ops }
+  - { title: "Mean OM server time per call by type", expr: "sum by (type) (rate(om_client_protocol_time[5m])) / sum by (type) (rate(om_client_protocol_counter[5m]))", unit: ms }
+  - { title: "OM requests in flight per OM", expr: "max by (instance) (om_client_protocol_concurrency)", unit: short }
+  - { title: "ServiceList client latency p99 per client", expr: "max by (instance) (om_client_metrics_service_list_latency_ns60s99th_percentile_time)", unit: ns }
+see_also: [om_performance, om_metrics, rpc, s3_gateway]

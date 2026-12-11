@@ -1,0 +1,28 @@
+title: OM request latency breakdown
+description: Step-by-step latency of OM request handling (lookupKey, getKeyInfo, listKeys, createKey, deleteKey, Ratis submit and apply) plus last-run durations of OM background services, reported by each OM.
+tags: [om, latency, key, ratis, breakdown]
+aliases: [lookupKey latency, getKeyInfo latency, listKeys latency, createKey latency, deleteKey latency, slow OM, OM request breakdown, preExecute, validateAndUpdateCache, submit to Ratis, ACL check time, key deleting service duration]
+overview: |
+  OMPerformanceMetrics holds one rate stat (num_ops, avg_time) per timed step of OM request handling, in nanoseconds, plus a few millisecond gauges that keep the duration of the last run of a background service (KeyDeletingService, DirectoryDeletingService, OpenKeyCleanupService, SnapshotDefragService). Read-path steps are recorded in OmMetadataReader and KeyManagerImpl on the OM that serves the call. Write-path steps are split: preExecute, createKey allocate-block step and submit_to_ratis run only on the OM that received the RPC (the leader), while validate_and_update_cache and the createKey and deleteKey success and failure latencies run in the Ratis apply path on every OM. Sub-steps listed with subset_of are parts of their parent latency; steps without it can run outside the parent timer.
+use_for:
+  - Where time goes inside lookupKey, getKeyInfo or listKeys (ACL, bucket resolve, DB read, block token, datanode sort)
+  - createKey and deleteKey success versus failure latency
+  - Cost of the Ratis submit and apply stages of write requests
+  - Duration of the last key, directory and open-key cleanup and snapshot defrag runs
+  - listKeys page size and keys per second
+not:
+  - { term: "sum() of write-path num_ops across the 3 OMs (validate_and_update_cache, create_key_*, delete_key_*)", why: "every OM applies each Ratis log entry, so the sum triples the count", instead: "max across OMs, or one OM" }
+  - { term: "get_object_tagging_acl_check_latency_ns as ACL time", why: "it also receives the total getObjectTagging time", instead: "read it as total latency, not ACL alone" }
+  - { term: "rate() on *_latency_ms gauges or *_avg_time", why: "they are gauges that keep the last run or interval value while idle", instead: "plot as is per OM; for avg_time weight by rate of num_ops to combine" }
+  - { term: "list_keys_ops_per_sec as operations per second", why: "it is keys returned per second by the last listKeys call", instead: "rate(list_keys_latency_ns_num_ops) for call rate" }
+prefer:
+  - "For OM operation counts and failure counters (num_key_creates and similar) use om_metrics; this group is latency only."
+  - "For RPC queue and processing time on the OM use rpc; for lock waiting use om_lock."
+never_update:
+  - om_performance_metrics_get_object_tagging_resolve_bucket_latency_ns
+examples:
+  - { title: "lookupKey calls per second per OM", expr: "sum by (instance) (rate(om_performance_metrics_lookup_latency_ns_num_ops[1m]))", unit: ops }
+  - { title: "createKey success latency per OM", expr: "max by (instance) (om_performance_metrics_create_key_success_latency_ns_avg_time)", unit: ns }
+  - { title: "Write requests applied per second (any single OM)", expr: "max(rate(om_performance_metrics_validate_and_update_cache_latency_ns_num_ops[1m]))", unit: ops }
+  - { title: "Ratis submit latency weighted across OMs", expr: "sum(rate(om_performance_metrics_submit_to_ratis_latency_ns_num_ops[5m]) * om_performance_metrics_submit_to_ratis_latency_ns_avg_time) / sum(rate(om_performance_metrics_submit_to_ratis_latency_ns_num_ops[5m]))", unit: ns }
+see_also: [om_metrics, om_lock, om_client, rpc, deleting_service]

@@ -1,0 +1,31 @@
+title: SCM container state and reports
+description: Container counts by lifecycle state, container report processing, create and delete counts and placement choices, reported by SCM, plus its container location protocol (client and admin calls).
+tags: [scm, container, report, placement, protocol]
+aliases: [open containers, closed containers, quasi closed, closing containers, deleting containers, container report, ICR, incremental container report, container allocation, container placement, rack aware placement, ScmContainerLocationProtocol]
+overview: |
+  SCMContainerMetrics gauges give the current number of containers per lifecycle state (open, closing, quasi closed, closed,
+  deleting, deleted) and the total, read from the SCM container state counts at each snapshot. SCMContainerManagerMetrics
+  counts container creates and deletes, list calls, and full and incremental container reports processed or failed.
+  SCMContainerPlacementMetrics counts datanode selection attempts, successes and fallbacks of the placement policies.
+  The scm_container_location_protocol_* series come from ProtocolMessageMetrics of the container location RPC server
+  (client and admin calls), one series per message type in the type label.
+use_for:
+  - Containers per lifecycle state over time
+  - Container report and ICR processing rate and failures
+  - Container create and delete failures
+  - Placement fallback share and failed datanode selections
+  - Container location RPC rate and mean latency by request type
+not:
+  - { term: "sum container state gauges across SCMs", why: "each SCM reports the same cluster view", instead: "max, or one instance" }
+  - { term: "scm_container_location_protocol_time as latency", why: "it is a sum of milliseconds per type", instead: "rate(time) / rate(counter) by type" }
+  - { term: "scm_container_location_protocol_concurrency with rate()", why: "it goes up and down, it is a gauge", instead: "plot it as is or max_over_time" }
+prefer:
+  - "For OM to SCM block allocation and deletion RPCs use scm_block; for datanode to SCM RPCs use scm_datanode."
+  - "For per-datanode container IO use storage_container; this group is the SCM view."
+never_update: []
+examples:
+  - { title: "Containers by state", expr: "max by (__name__) ({__name__=~\"scm_container_metrics_(open|closing|quasi_closed|closed|deleting|deleted)_containers\"})", unit: short }
+  - { title: "Container reports processed per second", expr: "sum(rate(scm_container_manager_metrics_num_container_reports_processed_successful{component=\"scm\"}[1m]))", unit: ops }
+  - { title: "Container location RPC per second by type", expr: "sum by (type) (rate(scm_container_location_protocol_counter[1m]))", unit: ops }
+  - { title: "Container location mean latency by type", expr: "sum by (type) (rate(scm_container_location_protocol_time[5m])) / sum by (type) (rate(scm_container_location_protocol_counter[5m]))", unit: ms }
+see_also: [scm_node, scm_pipeline, scm_block, scm_datanode, recon_scm]

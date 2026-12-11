@@ -1,0 +1,21 @@
+title: HTTP server thread pool
+description: Jetty thread pool size, idle threads and queued tasks of each service web server (UI, JMX, REST, S3 endpoint), reported by OM, SCM, DataNode, S3 Gateway and Recon.
+tags: [http, jetty, threads, saturation, all-services]
+aliases: [Jetty threads, HTTP thread pool, web server threads, HTTP saturation, queued requests, idle threads, HTTP queue, REST threads, UI server, HttpServer2]
+overview: |
+  HttpServer2Metrics, registered by HttpServer2 for the Jetty QueuedThreadPool of each embedded web server. Every Ozone service with a web endpoint exports the same names, with a server_name label that tells which server it is (for example hddsDatanode) and component and instance labels. All metrics are gauges read at publish time. thread_count is the current pool size, not the busy threads: busy = thread_count - idle_thread_count, and the pool grows up to max_thread_count. A thread_queue_waiting_task_count above 0 for a sustained time means HTTP requests are waiting for a free thread.
+use_for:
+  - HTTP thread pool saturation per service
+  - Queued HTTP requests per service
+  - Idle versus maximum threads of a web server
+not:
+  - { term: "rate() on any http_server2_* metric", why: "all four are gauges", instead: "chart as is, per instance" }
+  - { term: "sum across services without grouping", why: "every service has its own pool, one per server_name", instead: "group by component, instance or server_name" }
+prefer:
+  - "For JVM thread states use jvm_metrics; this group is the Jetty pool only."
+never_update: []
+examples:
+  - { title: "Jetty pool size (current threads) per instance", expr: 'max by (instance) (http_server2_metrics_http_server_thread_count)', unit: short }
+  - { title: "Queued HTTP tasks by component", expr: 'max by (component) (http_server2_metrics_http_server_thread_queue_waiting_task_count)', unit: short }
+  - { title: "Busy threads as a fraction of max, S3 Gateway", expr: '(http_server2_metrics_http_server_thread_count{component="s3g"} - http_server2_metrics_http_server_idle_thread_count{component="s3g"}) / http_server2_metrics_http_server_max_thread_count{component="s3g"}', unit: percentunit }
+see_also: [jvm_metrics, netty_metrics]

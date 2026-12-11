@@ -1,0 +1,24 @@
+title: Bucket quota and usage
+description: Per-bucket used bytes, snapshot bytes, namespace counts and quotas as seen by the OM, for capacity and quota dashboards. One series per volume and bucket.
+tags: [om, bucket, quota, capacity, usage]
+aliases: [bucket usage, bucket quota, bucket size, quota remaining, used bytes per bucket, capacity per bucket, keys per bucket, bucket full, top buckets, volume bucket usage]
+overview: |
+  BucketUtilizationMetrics on the OM exposes values read from each bucket's OmBucketInfo at scrape time: used bytes, snapshot used bytes, used namespace, quota bytes, quota namespace and available bytes. The labels volumename and bucketname identify the bucket. Every OM in an HA cluster reports the same value for a bucket, so use one instance or max, not sum.
+use_for:
+  - Largest buckets by used bytes or key count
+  - Bucket quota fill ratio and remaining quota
+  - Space held only by snapshots per bucket
+  - Buckets close to their namespace quota
+not:
+  - { term: "quota_bytes, quota_namespace or available_bytes of -1 as a value", why: "-1 means no quota is set", instead: "filter with > 0 before ratios, ranking or alerts" }
+  - { term: "sum across OMs", why: "each OM reports the same bucket state, so a sum multiplies it", instead: "max by (volumename, bucketname)" }
+  - { term: "used_bytes / quota_bytes without matching labels", why: "ratio needs the same volume and bucket on both sides", instead: "divide using on(volumename, bucketname) and instance" }
+prefer:
+  - "For Ozone volume quota and bucket count use volume_utilization; for DataNode disk space use volume_info or datanode_storage. This group is OM bucket-level."
+never_update: []
+examples:
+  - { title: "Top 10 buckets by used bytes", expr: "topk(10, max by (volumename, bucketname) (bucket_utilization_metrics_bucket_used_bytes))", unit: bytes }
+  - { title: "Buckets with no quota set", expr: "count(max by (volumename, bucketname) (bucket_utilization_metrics_bucket_quota_bytes) == -1)", unit: short }
+  - { title: "Snapshot-held bytes per bucket", expr: "max by (volumename, bucketname) (bucket_utilization_metrics_bucket_snapshot_used_bytes)", unit: bytes }
+  - { title: "Keys and directories per bucket", expr: "max by (volumename, bucketname) (bucket_utilization_metrics_bucket_used_namespace)", unit: short }
+see_also: [volume_utilization, volume_info, om_snapshot, om_metrics]

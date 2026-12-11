@@ -1,0 +1,20 @@
+title: DataNode gRPC server and read executor
+description: Open client connections and shared read executor threads and queue on each DataNode, to spot read saturation.
+tags: [datanode, grpc, read, threads, saturation]
+aliases: [read executor, read thread pool, read queue, client connections, gRPC connections, read saturation, short-circuit read threads, XceiverServerGrpc, read backlog]
+overview: |
+  XceiverServerGrpcMetrics on the DataNode shows the open gRPC client transports (incremented on transportReady, decremented on transportTerminated) and the state of the shared read executor that serves both gRPC and domain socket reads: active threads, maximum pool size and queued requests. All four are gauges, one series per DataNode.
+use_for:
+  - Read executor saturation: active threads against the maximum
+  - Read requests waiting in the queue
+  - Open client connections per DataNode
+not:
+  - { term: "a non-zero active thread count as a problem", why: "only active close to the maximum together with a non-empty queue shows saturation", instead: "chart active, max and read_executor_queue_length together" }
+prefer:
+  - "For request rates and latency per command use hdds_dispatcher or storage_container; for generic gRPC server metrics use grpc."
+never_update: []
+examples:
+  - { title: "Read executor threads, active vs max", expr: "max by (instance) (xceiver_server_grpc_metrics_active_read_executor_threads) / max by (instance) (xceiver_server_grpc_metrics_max_read_executor_threads)", unit: percentunit }
+  - { title: "Read requests waiting", expr: "max by (instance) (xceiver_server_grpc_metrics_read_executor_queue_length)", unit: short }
+  - { title: "Open client connections", expr: "sum by (instance) (xceiver_server_grpc_metrics_active_client_connections)", unit: short }
+see_also: [hdds_dispatcher, storage_container, grpc]

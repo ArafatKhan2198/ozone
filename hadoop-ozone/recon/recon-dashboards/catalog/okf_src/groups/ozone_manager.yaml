@@ -1,0 +1,25 @@
+title: OM double buffer and Recon sync
+description: OM double buffer flush batching to RocksDB on each OM, and Recon's OM delta and full snapshot sync progress and lag reported by Recon.
+tags: [om, double-buffer, recon, sync, rocksdb]
+aliases: [double buffer, OM flush, OM DB flush, flush batch size, Recon lag, Recon sync lag, sequence number lag, delta request, Recon full snapshot, Recon falling behind, OM transactions per flush]
+overview: |
+  ozone_manager_double_buffer_metrics_* come from OzoneManagerDoubleBufferMetrics, updated by OzoneManagerDoubleBuffer on every OM each time a batch of applied transactions is committed to RocksDB: flush time, batch size and totals. ozone_manager_sync_metrics_* come from OzoneManagerSyncMetrics, updated by OzoneManagerServiceProviderImpl inside Recon (not the OM) while it pulls delta updates or a full OM DB snapshot; its sequence_number_lag is OM latest sequence number minus Recon's.
+use_for:
+  - OM write pressure: flush rate and transactions per flush
+  - Time to commit one double buffer batch to RocksDB
+  - How far Recon is behind the OM DB (sequence number lag)
+  - Recon falling back to full snapshots, or failing delta requests
+not:
+  - { term: "sum() of double buffer counters across the 3 OMs", why: "every OM applies and flushes each Ratis log entry, so the counters are equal on every OM and a sum triples them", instead: "max across OMs, or one OM" }
+  - { term: "rate() on max_number_of_transactions_flushed_in_one_iteration", why: "typed counter but it is a high-water mark", instead: "plot as is" }
+  - { term: "sequence_number_lag = 0 as proof Recon is in sync", why: "it is also set to 0 when the delta fetch failed", instead: "check num_delta_requests_failed too" }
+prefer:
+  - "For Recon sync timing and download details use recon_sync; this group has only the OM sequence lag and delta counts."
+  - "For per-step request latency inside the OM use om_performance."
+never_update: []
+examples:
+  - { title: "Double buffer flushes per second (single OM)", expr: "max(rate(ozone_manager_double_buffer_metrics_total_num_of_flush_operations[1m]))", unit: ops }
+  - { title: "Transactions flushed per second (single OM)", expr: "max(rate(ozone_manager_double_buffer_metrics_total_num_of_flushed_transactions[1m]))", unit: ops }
+  - { title: "Double buffer commit time per OM", expr: "max by (instance) (ozone_manager_double_buffer_metrics_flush_time_avg_time)", unit: ms }
+  - { title: "Recon OM sequence number lag", expr: "max(ozone_manager_sync_metrics_sequence_number_lag)", unit: short }
+see_also: [om_performance, recon_sync, om_metrics, rocksdb]

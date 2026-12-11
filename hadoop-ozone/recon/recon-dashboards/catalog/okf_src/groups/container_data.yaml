@@ -1,0 +1,22 @@
+title: DataNode container data scanner
+description: Progress and findings of the background container data scanner (checksum scan of block data) on each DataNode volume, reported by the DataNode.
+tags: [datanode, scanner, container, corruption]
+aliases: [data scanner, container scrub, checksum scan, background scanner, unhealthy container, corrupt container, bitrot, container data scan, scan throttle, scan bandwidth]
+overview: |
+  ContainerDataScannerMetrics is updated by one background scanner thread per DataNode volume (storagedirectory label). num_containers_scanned and num_un_healthy_containers are gauges that are reset to 0 when an iteration ends, so they saw-tooth. num_scan_iterations is a counter of completed passes. num_bytes_scanned is a MutableRate whose sample is a byte count: one sample per throttled read, so num_ops is the number of read calls and avg_time is mean bytes per call.
+use_for:
+  - Whether the data scanner completes passes on every DataNode
+  - Containers newly marked unhealthy by the scanner
+  - Approximate scan read bandwidth per DataNode
+not:
+  - { term: "avg_time of num_bytes_scanned as a time", why: "the sampled value is a byte count, the name is misleading", instead: "read it as bytes per throttle call" }
+  - { term: "plot num_un_healthy_containers raw", why: "it is reset to 0 at the end of each iteration", instead: "max_over_time over the dashboard range" }
+  - { term: "rate() on num_scan_iterations for pass frequency", why: "passes are rare, the rate is tiny", instead: "increase() over an hour or more" }
+prefer:
+  - "For the metadata-only scanner use container_metadata; for per-command GetBlock or ReadChunk activity use storage_container."
+never_update: []
+examples:
+  - { title: "Completed data scan passes per hour", expr: "sum by (instance) (increase(container_data_scanner_metrics_num_scan_iterations[1h]))", unit: short }
+  - { title: "Newly unhealthy containers found", expr: "sum by (instance) (max_over_time(container_data_scanner_metrics_num_un_healthy_containers[1h]))", unit: short }
+  - { title: "Approximate scan bandwidth", expr: "sum by (instance) (rate(container_data_scanner_metrics_num_bytes_scanned_num_ops[1m]) * container_data_scanner_metrics_num_bytes_scanned_avg_time)", unit: Bps }
+see_also: [container_metadata, background_volume, container_merkle, volume_io]

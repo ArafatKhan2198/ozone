@@ -1,0 +1,22 @@
+title: DataNode disk balancer
+description: DataNode disk balancer progress, container moves between volumes of one DataNode (count, bytes, duration, failures) and idle loops, reported by each DataNode.
+tags: [datanode, disk-balancer, volume, move]
+aliases: [disk balancer, intra-node balancing, volume balancing, move container between disks, disk usage skew, balancer bandwidth, disk rebalance, volume density]
+overview: |
+  DiskBalancerServiceMetrics is updated by DiskBalancerService on each DataNode. It moves containers from the fullest to the emptiest volume of the same DataNode. running_loop_count counts every loop that ran (not paused or stopped), including idle ones. The two idle_loop_* counters are subsets of it: the bandwidth limit for the window was already used, or no source and destination volume pair was found (balanced, or nothing fits). move_success_time and move_failure_time are MutableRate stats in milliseconds, one sample per move.
+use_for:
+  - Disk balancing throughput in bytes per second per DataNode
+  - Successful versus failed container moves
+  - Whether the balancer is throttled by bandwidth or has nothing left to move
+  - Average duration of a container move
+not:
+  - { term: "disk balancer for moves between DataNodes", why: "this group moves containers between volumes of one DataNode only", instead: "container_balancer for cluster-wide balancing" }
+prefer:
+  - "For cluster-wide DataNode balancing use container_balancer; for per-volume used and available space use volume_info or datanode_storage."
+never_update: []
+examples:
+  - { title: "Disk balancing throughput per DataNode", expr: "sum by (instance) (rate(disk_balancer_service_metrics_success_bytes[5m]))", unit: Bps }
+  - { title: "Successful container moves per window", expr: "sum(increase(disk_balancer_service_metrics_success_count[10m]))", unit: short }
+  - { title: "Idle loops because of bandwidth limit, share of running loops", expr: "sum(rate(disk_balancer_service_metrics_idle_loop_exceeds_bandwidth_count[5m])) / sum(rate(disk_balancer_service_metrics_running_loop_count[5m]))", unit: percentunit }
+  - { title: "Average move duration per DataNode", expr: "max by (instance) (disk_balancer_service_metrics_move_success_time_avg_time)", unit: ms }
+see_also: [container_balancer, volume_info, datanode_storage]

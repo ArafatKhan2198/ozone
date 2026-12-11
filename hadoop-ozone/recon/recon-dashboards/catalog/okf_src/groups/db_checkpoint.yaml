@@ -1,0 +1,24 @@
+title: DB checkpoint servlet
+description: Checkpoint creation and streaming of the OM and SCM RocksDB checkpoint servlet, used by followers and Recon to bootstrap or sync from the leader. Reported by OM and SCM.
+tags: [om, scm, checkpoint, bootstrap, rocksdb]
+aliases: [DB checkpoint, dbCheckpoint, checkpoint servlet, bootstrap, OM bootstrap, RocksDB checkpoint, checkpoint failure, checkpoint time, checkpoint streaming, checkpoint tarball]
+overview: |
+  DBCheckpointMetrics is updated by DBCheckpointServlet when a client (an OM or SCM follower being bootstrapped, or Recon) requests the metadata DB checkpoint over HTTP. It counts checkpoints streamed, failed requests, and the time to create and stream the latest checkpoint. The OM and SCM both create it (OMMetrics, SCMMetrics); the OM inode-based servlet (dbCheckpointv2) updates none of these metrics. Series are per service instance.
+use_for:
+  - Checkpoints served and failed per OM or SCM
+  - How long the last checkpoint took to create and stream
+  - Detect repeated bootstrap or full snapshot downloads
+not:
+  - { term: "num_incremental_checkpoints or last_checkpoint_streaming_num_sst_excluded as data", why: "the SST exclusion list is never filled, so they stay 0", instead: "num_checkpoints" }
+  - { term: "last_checkpoint_* gauges as history", why: "they keep the value of the most recent request until the next one", instead: "read together with the increase() of num_checkpoints" }
+prefer:
+  - "For Recon sync from OM and SCM use recon_sync; this group is the serving side."
+never_update:
+  - db_checkpoint_metrics_last_checkpoint_streaming_num_sst_excluded
+  - db_checkpoint_metrics_num_incremental_checkpoints
+examples:
+  - { title: "Checkpoints served in the last hour per instance", expr: "sum by (instance) (increase(db_checkpoint_metrics_num_checkpoints[1h]))", unit: short }
+  - { title: "Checkpoint failures in the last hour", expr: "sum by (component) (increase(db_checkpoint_metrics_num_checkpoint_fails[1h]))", unit: short }
+  - { title: "Last checkpoint creation time", expr: "max by (instance) (db_checkpoint_metrics_last_checkpoint_creation_time_taken)", unit: ms }
+  - { title: "Last checkpoint streaming time", expr: "max by (instance) (db_checkpoint_metrics_last_checkpoint_streaming_time_taken)", unit: ms }
+see_also: [recon_sync, rocksdb, rdb_metrics, om_snapshot]

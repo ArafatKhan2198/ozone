@@ -1,0 +1,23 @@
+title: DataNode block deletion
+description: DataNode side of block deletion, delete block transactions received from SCM, blocks marked, blocks and bytes actually deleted, pending backlog and failures.
+tags: [datanode, deletion, blocks, space-reclaim]
+aliases: [block deletion, delete blocks, deleted blocks, pending deletion, delete transaction, space reclaim, garbage collection, block deleting service, delete backlog, DeleteBlocksCommand]
+overview: |
+  BlockDeletingServiceMetrics is updated on each DataNode by DeleteBlocksCommandHandler (received_*, marked_block_count, processed_transaction_*, out_of_order, lock timeouts) and by BlockDeletingService and BlockDeletingTask (total_*_chosen, success_count, success_bytes, failure_count, pending block count and bytes). Deletion has two stages. SCM sends delete transactions and the handler marks blocks as deleted in the container DB. Later the background service physically removes the data and releases bytes. Several counters are declared as gauges but only grow since start, so use increase(). failure_count is per failed container task, not per block. The total_pending_* values are overwritten at each service run.
+use_for:
+  - Blocks and bytes physically deleted per DataNode
+  - Delete transactions received from SCM versus processed, failed and retried
+  - Pending delete backlog (blocks and bytes) per DataNode
+  - Deletion failures and lock timeouts
+not:
+  - { term: "rate() of marked_block_count, received_block_count, total_*_chosen_count or processed_transaction_fail_count as a rate type", why: "they are exposed as gauges that only grow since start", instead: "increase() or delta() over a range" }
+  - { term: "failure_count as failed blocks", why: "it counts failed deletion task runs for a whole container", instead: "compare with success_count only as a trend" }
+prefer:
+  - "For OM key and directory purge use deleting_service; for SCM delete transactions, commands to DataNodes and ACKs use scm_block; this group is measured on the DataNode."
+never_update: []
+examples:
+  - { title: "Blocks deleted per second per DataNode", expr: "sum by (instance) (rate(block_deleting_service_metrics_success_count[5m]))", unit: ops }
+  - { title: "Space reclaimed per second", expr: "sum(rate(block_deleting_service_metrics_success_bytes[5m]))", unit: Bps }
+  - { title: "Pending delete backlog, blocks (cluster)", expr: "sum(block_deleting_service_metrics_total_pending_block_count)", unit: short }
+  - { title: "Failed delete transactions per window", expr: "sum(increase(block_deleting_service_metrics_processed_transaction_fail_count[10m]))", unit: short }
+see_also: [deleting_service, scm_block, command_handler, datanode_queue]

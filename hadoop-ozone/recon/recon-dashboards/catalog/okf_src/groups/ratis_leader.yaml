@@ -1,0 +1,23 @@
+title: Ratis leader election
+description: Leader election counts, timeouts, election time, leadership transfers and time since the last leader heartbeat, for OM, SCM and DataNode Raft groups.
+tags: [ratis, leader-election, raft, ha, failover]
+aliases: [leader election, Raft election, leader change, failover, election timeout, leadership transfer, OM failover, SCM failover, no leader, time since last leader, election count]
+overview: |
+  LeaderElectionMetrics in the Ratis server (Ratis 3.3.1) is reported by every service that runs Raft: OM, SCM and DataNodes (one Raft group per pipeline, label `group`). It counts elections, election timeouts and leadership transfers handled by this server, times each election, and exposes the milliseconds since this server last heard from the leader and since it last completed an election. The counters are monotonic although Prometheus types them as gauges. The electionTime timer is exported in seconds.
+use_for:
+  - Leader changes in a time range for OM, SCM or a DataNode pipeline
+  - Election timeouts that indicate a silent leader or network trouble
+  - How long a follower has gone without hearing from the leader
+  - Election duration
+not:
+  - { term: "rate() or sum of electionCount to find the current leader", why: "the counter only says how many elections this server completed", instead: "use increase() per instance for changes; use the follower metrics in ratis_log for the leader" }
+  - { term: "lastLeaderElectionElapsedTime of -1 as an error", why: "-1 means no election since start", instead: "ignore -1" }
+  - { term: "electionTime quantiles averaged across nodes", why: "quantiles cannot be averaged", instead: "chart per instance" }
+prefer:
+  - "For the heartbeat age per follower on the leader use ratis_server."
+never_update: []
+examples:
+  - { title: "OM elections in the last hour", expr: 'max by (instance) (increase(ratis_leader_election_electionCount{component="om"}[1h]))', unit: short }
+  - { title: "OM election timeouts in the last hour", expr: 'max by (instance) (increase(ratis_leader_election_timeoutCount{component="om"}[1h]))', unit: short }
+  - { title: "OM time since last leader contact", expr: 'max by (instance) (ratis_leader_election_lastLeaderElapsedTime{component="om"})', unit: ms }
+see_also: [ratis_server, ratis_grpc, ratis_state]

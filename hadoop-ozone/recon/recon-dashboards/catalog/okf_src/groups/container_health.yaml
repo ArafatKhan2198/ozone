@@ -1,0 +1,20 @@
+title: Recon container health task
+description: Success and failure counts and run duration of Recon's container health task, reported by Recon only.
+tags: [recon, container, health, task]
+aliases: [ContainerHealthTask, Recon container health, health task failure, recon task run, unhealthy containers task, container health scan, recon task duration]
+overview: |
+  ContainerHealthTaskMetrics is updated by the Recon ContainerHealthTask each time it runs processAll(): run_success_count and run_failure_count count runs that finished or threw, run_time_ms is a MutableRate with one sample per run. It reports whether the task itself runs well, not how many containers are unhealthy. Reported by Recon only; DataNodes and SCM do not have it.
+use_for:
+  - Alert when the Recon container health task fails
+  - Run count and duration of the task
+not:
+  - { term: "use this group for counts of missing or under-replicated containers", why: "it has no container counts, only run results of the task", instead: "SCM groups such as replication_manager, or the Recon container health API" }
+  - { term: "read a flat run_time_ms_avg_time as constant load", why: "runs are infrequent and avg_time keeps its last value between runs", instead: "use increase(run_time_ms_num_ops) to see whether runs happened" }
+prefer:
+  - "For other Recon background tasks use recon_task."
+never_update: []
+examples:
+  - { title: "Failed task runs per hour", expr: "increase(container_health_task_metrics_run_failure_count[1h])", unit: short }
+  - { title: "Task runs per hour", expr: "increase(container_health_task_metrics_run_time_ms_num_ops[1h])", unit: short }
+  - { title: "Last run duration", expr: "container_health_task_metrics_run_time_ms_avg_time", unit: ms }
+see_also: [recon_task, recon_scm, replication_manager]

@@ -1,0 +1,27 @@
+title: Recon datanode protocol
+description: Count, duration and in-flight number of datanode protocol messages (register, heartbeat, GetVersion) that DataNodes send to Recon; reported by Recon.
+tags: [recon, datanode, heartbeat, protocol]
+aliases: [Recon heartbeat, datanode heartbeat to Recon, Register, SendHeartbeat, GetVersion, datanode protocol, Recon datanode requests, ReconDatanodeProtocolServer, in-flight requests]
+overview: |
+  ProtocolMessageMetrics, registered by ReconDatanodeProtocolServer, counts the messages DataNodes send to Recon, with one series per message type label: the number handled, the summed duration in milliseconds, and a gauge-like concurrency of requests being processed right now. Mean latency per message type is the rate of the time sum divided by the rate of the count. Only Recon reports it.
+use_for:
+  - DataNode heartbeat rate arriving at Recon
+  - Mean handling time per message type
+  - Requests in flight at Recon right now
+not:
+  - { term: "rate() on recon_datanode_protocol_concurrency", why: "it is exported as a counter but goes up and down", instead: "plot as is" }
+  - { term: "recon_datanode_protocol_time as an average", why: "it is a running sum of durations in ms", instead: "rate(time) / rate(counter) by type" }
+prefer:
+  - "For the same protocol seen by SCM use scm_datanode; this group is only the Recon side."
+never_update: []
+examples:
+  - title: "Datanode messages per second by type"
+    expr: "sum by (type) (rate(recon_datanode_protocol_counter[1m]))"
+    unit: ops
+  - title: "Mean handling time per message type"
+    expr: "sum by (type) (rate(recon_datanode_protocol_time[5m])) / sum by (type) (rate(recon_datanode_protocol_counter[5m]))"
+    unit: ms
+  - title: "Datanode requests in flight"
+    expr: "max(recon_datanode_protocol_concurrency)"
+    unit: short
+see_also: [scm_datanode, event_queue]

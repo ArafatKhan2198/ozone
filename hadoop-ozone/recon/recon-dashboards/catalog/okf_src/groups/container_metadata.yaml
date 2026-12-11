@@ -1,0 +1,18 @@
+title: DataNode container metadata scanner
+description: Progress and findings of the background container metadata scanner on each DataNode, reported by the DataNode.
+tags: [datanode, scanner, container, metadata]
+aliases: [metadata scanner, container metadata scan, scan iteration, corrupt container metadata]
+overview: |
+  ContainerMetadataScannerMetrics is updated by the single background metadata scanner of a DataNode (AbstractBackgroundContainerScanner). num_containers_scanned and num_un_healthy_containers are gauges for the current iteration and are reset to 0 when it ends. num_scan_iterations counts completed passes since DataNode restart. The metadata scanner checks container metadata files and DB, not block data.
+use_for:
+  - Whether the metadata scanner completes passes
+  - Containers newly marked unhealthy by the metadata scan
+not:
+  - { term: "plot num_un_healthy_containers or num_containers_scanned raw", why: "both reset to 0 at the end of each iteration", instead: "max_over_time over the dashboard range" }
+prefer:
+  - "For the data (checksum) scanner use container_data, which has one series per volume."
+never_update: []
+examples:
+  - { title: "Completed metadata scan passes per hour", expr: "increase(container_metadata_scanner_metrics_num_scan_iterations[1h])", unit: short }
+  - { title: "Newly unhealthy containers found", expr: "max_over_time(container_metadata_scanner_metrics_num_un_healthy_containers[1h])", unit: short }
+see_also: [container_data, background_volume, container_merkle]

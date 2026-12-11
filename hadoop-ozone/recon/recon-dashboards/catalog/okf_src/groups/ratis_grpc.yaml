@@ -1,0 +1,25 @@
+title: Ratis gRPC log appender
+description: Leader-to-follower AppendEntries latency, pending requests, replies, retries and snapshot installs for OM, SCM and DataNode Raft groups.
+tags: [ratis, grpc, follower, latency, replication]
+aliases: [AppendEntries, append entries latency, slow follower, heartbeat latency, Raft replication, install snapshot, inconsistency reply, log appender, Ratis retries, leader to follower, pending log requests]
+overview: |
+  GrpcServerMetrics (GrpcLogAppender in Ratis 3.3.1) is updated on the Raft leader only and is reported by OM, SCM and DataNodes. For each follower it records the latency of AppendEntries calls, with a separate series for heartbeats, the number of requests still waiting for a reply, and the successful and inconsistent replies. The follower is identified in the metric name (a peer id such as om1, or a uuid); select it with a name regex. ratis_grpc_log_appender_num_* counters are per leader, not per follower. Latencies are summaries in seconds, with a _count series.
+use_for:
+  - AppendEntries latency from the leader to each follower
+  - Detecting a slow or lagging follower from pending log requests
+  - Retries and install snapshot requests sent by the leader
+  - Replies that reported log inconsistency after a leader change
+not:
+  - { term: "average follower latency quantiles across nodes", why: "quantiles cannot be averaged", instead: "chart per instance and follower" }
+  - { term: "expect series on followers", why: "only the current leader updates these metrics", instead: "use max across instances and expect empty series on followers" }
+  - { term: "latency in nanoseconds", why: "exported in seconds", instead: "unit s" }
+prefer:
+  - "For the append work done inside the log on each node use ratis_log."
+  - "For client request latency on the server use ratis_server."
+never_update: []
+examples:
+  - { title: "OM AppendEntries p99 latency per follower", expr: 'max by (instance, __name__) ({__name__=~"ratis_grpc_log_appender_.*_latency",component="om",quantile="0.99"})', unit: s }
+  - { title: "OM pending AppendEntries per follower", expr: 'max by (instance, __name__) ({__name__=~"ratis_grpc_log_appender_.*_pending_log_requests_count",component="om"})', unit: short }
+  - { title: "OM AppendEntries requests per second on the leader", expr: 'sum by (instance) (rate(ratis_grpc_log_appender_num_requests{component="om"}[1m]))', unit: ops }
+  - { title: "OM AppendEntries retries in 5 minutes", expr: 'sum by (instance) (increase(ratis_grpc_log_appender_num_retries{component="om"}[5m]))', unit: short }
+see_also: [ratis_log, ratis_server, ratis_leader]

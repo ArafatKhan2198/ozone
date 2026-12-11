@@ -1,0 +1,24 @@
+title: "Datanode decommission progress"
+description: "Progress of datanode decommission and maintenance as seen by the SCM DatanodeAdminMonitor: tracked nodes, pipelines waiting to close and container replication state on those nodes."
+tags: [scm, decommission, maintenance, datanode, leader]
+aliases: [decommission, decommissioning, decommission progress, decommission stuck, recommission, datanode admin, node drain, take node offline, pipelines waiting to close, ozone admin datanode decommission]
+overview: |
+  NodeDecommissionMetrics is updated by DatanodeAdminMonitorImpl on the leader SCM on each monitor cycle. It counts datanodes tracked for decommission or maintenance, tracked for recommission, open pipelines still waiting to close, and, summed per tracked node, containers that are sufficiently replicated, under-replicated or not yet closed. The container and pipeline values are rebuilt each cycle; a container held by several tracked nodes is counted once per node, and the replication counts only include nodes whose pipelines have closed.
+use_for:
+  - How many datanodes are decommissioning or in maintenance
+  - Is a decommission stuck waiting for pipelines to close
+  - Containers still to be replicated before nodes can go offline
+  - Decommission progress as sufficiently replicated versus under-replicated containers
+not:
+  - { term: "container totals as distinct containers", why: "a container on several tracked nodes is counted once per node", instead: "read them as work per node, not unique containers" }
+  - { term: "sum across SCMs", why: "values come from the leader SCM monitor", instead: "use max across SCMs" }
+prefer:
+  - "For the replication commands sent for the drain use replication_manager."
+  - "For node state counts (in service, decommissioning, dead) use scm_node."
+never_update: []
+examples:
+  - { title: "Datanodes decommissioning or in maintenance (use max across SCMs)", expr: "max(node_decommission_metrics_decommissioning_maintenance_nodes_total)", unit: short }
+  - { title: "Pipelines waiting to close (use max across SCMs)", expr: "max(node_decommission_metrics_pipelines_waiting_to_close_total)", unit: short }
+  - { title: "Under-replicated containers on tracked nodes (use max across SCMs)", expr: "max(node_decommission_metrics_containers_under_replicated_total)", unit: short }
+  - { title: "Sufficiently replicated containers on tracked nodes (use max across SCMs)", expr: "max(node_decommission_metrics_containers_sufficiently_replicated_total)", unit: short }
+see_also: [replication_manager, scm_node, scm_pipeline]

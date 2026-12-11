@@ -1,0 +1,20 @@
+title: DataNode volume health counts
+description: Number of healthy and failed data and metadata volumes on each DataNode, reported by the DataNode volume sets.
+tags: [datanode, volume, health, failure]
+aliases: [failed disk, failed volume, bad disk, disk failure, volume failure, healthy volumes, dead disk, metadata volume, DataNode disk health]
+overview: |
+  VolumeHealthMetrics is created by MutableVolumeSet for each volume set of a DataNode: one for the data volumes (volume type DATA_VOLUME, metric names with data_volume) and one for the metadata volumes (META_VOLUME, names with meta_volume). It counts healthy and failed volumes and their total; the values change when a volume is marked failed, for example by the volume checker. It has no per-disk labels, only one series per DataNode and volume set.
+use_for:
+  - Alert on any failed data volume on a DataNode
+  - Healthy versus total volumes per DataNode
+  - Cluster-wide number of failed disks
+not:
+  - { term: "use this group to find which disk failed", why: "series are per DataNode volume set, not per disk", instead: "use volume_info per storagedirectory or the DataNode log" }
+prefer:
+  - "For per-disk space and rejected writes use volume_info; for disk IO latency use volume_io."
+never_update: []
+examples:
+  - { title: "Failed data volumes per DataNode", expr: "max by (instance) (volume_health_metrics_data_volume_num_failed_volumes)", unit: short }
+  - { title: "Healthy data volumes in the cluster", expr: "sum(volume_health_metrics_data_volume_num_healthy_volumes)", unit: short }
+  - { title: "Failed metadata volumes per DataNode", expr: "max by (instance) (volume_health_metrics_meta_volume_num_failed_volumes)", unit: short }
+see_also: [volume_info, volume_io, background_volume, datanode_storage]

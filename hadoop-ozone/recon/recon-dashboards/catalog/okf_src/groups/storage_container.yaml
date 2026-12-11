@@ -1,0 +1,78 @@
+title: DataNode container operations
+description: Per-operation counts, latency and bytes of container commands (GetBlock, WriteChunk, PutBlock, ReadBlock) on each DataNode, including short-circuit local reads versus gRPC reads.
+tags: [datanode, read, write, latency, short-circuit]
+aliases: [GetBlock, short-circuit, local read, domain socket, gRPC read, short-circuit read, WriteChunk, PutBlock, ReadBlock, container command latency, DataNode IO ops, operations per second]
+overview: |
+  ContainerMetrics, updated by HddsDispatcher and KeyValueHandler on every DataNode, keeps a counter (num_<op>), a latency stat (latency_ns_<op>) and a byte counter (bytes_<op>) per container command type. A request is counted when dispatched, so failed requests are included. Short-circuit reads arrive through the domain socket Receiver, which also dispatches through HddsDispatcher: num_local_get_block is a subset of num_get_block (likewise num_local_echo of num_echo, local_bytes_get_block of bytes_get_block). GetBlock served over gRPC is num_get_block minus num_local_get_block. The local_latency_ns_* and local_in_queue_latency_ns_* stats exist only for GetBlock and Echo.
+use_for:
+  - Short-circuit versus gRPC GetBlock rate and share per DataNode
+  - Operation rate per command type per DataNode
+  - Average latency of one command type, for example GetBlock or WriteChunk
+  - Short-circuit queue wait versus total time
+  - Container delete failures and forced deletes
+not:
+  - { term: "latency_ns_read_block as nanoseconds", why: "the name says ns but HddsDispatcher records ms for ReadBlock", instead: "read it as ms and do not compare it with other latency_ns_* stats" }
+  - { term: "bytes_get_block or bytes_put_block as data throughput", why: "they count the serialized metadata size, not block data", instead: "bytes_read_chunk and bytes_write_chunk" }
+  - { term: "latency_ns_write_chunk num_ops as the WriteChunk count", why: "it is sampled in both the Ratis write and commit stages and on closed-container writes", instead: "num_write_chunk" }
+prefer:
+  - "For the Ratis state machine (applyTransaction, Raft write path) use csm_metrics; this group is the dispatcher view of every command."
+  - "For client-side write and hsync latency use container_client; this group is measured on the DataNode."
+never_update:
+  - storage_container_metrics_bytes_close_container
+  - storage_container_metrics_bytes_compact_chunk
+  - storage_container_metrics_bytes_create_container
+  - storage_container_metrics_bytes_delete_block
+  - storage_container_metrics_bytes_delete_chunk
+  - storage_container_metrics_bytes_delete_container
+  - storage_container_metrics_bytes_echo
+  - storage_container_metrics_bytes_finalize_block
+  - storage_container_metrics_bytes_for_closed_container_close_container
+  - storage_container_metrics_bytes_for_closed_container_compact_chunk
+  - storage_container_metrics_bytes_for_closed_container_create_container
+  - storage_container_metrics_bytes_for_closed_container_delete_block
+  - storage_container_metrics_bytes_for_closed_container_delete_chunk
+  - storage_container_metrics_bytes_for_closed_container_delete_container
+  - storage_container_metrics_bytes_for_closed_container_echo
+  - storage_container_metrics_bytes_for_closed_container_finalize_block
+  - storage_container_metrics_bytes_for_closed_container_get_block
+  - storage_container_metrics_bytes_for_closed_container_get_committed_block_length
+  - storage_container_metrics_bytes_for_closed_container_get_container_checksum_info
+  - storage_container_metrics_bytes_for_closed_container_get_small_file
+  - storage_container_metrics_bytes_for_closed_container_list_block
+  - storage_container_metrics_bytes_for_closed_container_list_chunk
+  - storage_container_metrics_bytes_for_closed_container_list_container
+  - storage_container_metrics_bytes_for_closed_container_put_small_file
+  - storage_container_metrics_bytes_for_closed_container_read_block
+  - storage_container_metrics_bytes_for_closed_container_read_chunk
+  - storage_container_metrics_bytes_for_closed_container_read_container
+  - storage_container_metrics_bytes_for_closed_container_stream_init
+  - storage_container_metrics_bytes_for_closed_container_stream_init_with_put_block
+  - storage_container_metrics_bytes_for_closed_container_stream_write
+  - storage_container_metrics_bytes_for_closed_container_update_container
+  - storage_container_metrics_bytes_get_committed_block_length
+  - storage_container_metrics_bytes_get_container_checksum_info
+  - storage_container_metrics_bytes_list_block
+  - storage_container_metrics_bytes_list_chunk
+  - storage_container_metrics_bytes_list_container
+  - storage_container_metrics_bytes_read_container
+  - storage_container_metrics_bytes_stream_init
+  - storage_container_metrics_bytes_stream_init_with_put_block
+  - storage_container_metrics_bytes_update_container
+  - storage_container_metrics_container_delete_failed_block_count_not_zero
+  - storage_container_metrics_local_bytes_echo
+  - storage_container_metrics_num_container_reconciled_with_changes
+  - storage_container_metrics_num_container_reconciled_without_changes
+examples:
+  - title: "GetBlock per second, short-circuit vs gRPC"
+    expr: 'label_replace(sum by (instance) (rate(storage_container_metrics_num_local_get_block[1m])), "path", "short-circuit", "", "") or label_replace(sum by (instance) (rate(storage_container_metrics_num_get_block[1m])) - sum by (instance) (rate(storage_container_metrics_num_local_get_block[1m])), "path", "gRPC", "", "")'
+    unit: ops
+  - title: "Share of GetBlock served by short-circuit"
+    expr: "sum(rate(storage_container_metrics_num_local_get_block[5m])) / sum(rate(storage_container_metrics_num_get_block[5m]))"
+    unit: percentunit
+  - title: "GetBlock average latency, weighted across DataNodes"
+    expr: "sum(rate(storage_container_metrics_latency_ns_get_block_num_ops[1m]) * storage_container_metrics_latency_ns_get_block_avg_time) / sum(rate(storage_container_metrics_latency_ns_get_block_num_ops[1m]))"
+    unit: ns
+  - title: "Short-circuit GetBlock total time per DataNode"
+    expr: "max by (instance) (storage_container_metrics_local_latency_ns_get_block_avg_time)"
+    unit: ns
+see_also: [csm_metrics, hdds_dispatcher, xceiver_server, volume_io]

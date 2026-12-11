@@ -1,0 +1,19 @@
+title: EC container reconstruction
+description: DataNode counters of erasure-coded container and block group reconstructions that succeeded or failed, reported by the DataNode acting as reconstruction coordinator.
+tags: [datanode, erasure-coding, reconstruction, replication]
+aliases: [EC reconstruction, erasure coding, rebuild missing replica, EC repair, reconstruct container, block group, EC recovery, reconstruction failure]
+overview: |
+  ECReconstructionMetrics is updated by ECReconstructionCoordinator on the DataNode that coordinates an EC reconstruction command. Container counters (reconstruction_total, reconstruction_fails_total) count one per container. The block group counters add the number of block groups of that container on each success or failure. Only the coordinator DataNode reports, so values are zero on DataNodes that never coordinated.
+use_for:
+  - EC reconstructions completed and failed over time
+  - Block groups rebuilt after a datanode or disk loss
+  - Alert on failed EC reconstruction
+not: []
+prefer:
+  - "For the number of replication and reconstruction tasks queued or running on a DataNode use replication_supervisor; for SCM-side EC health and commands use replication_manager."
+never_update: []
+examples:
+  - { title: "EC reconstructions completed per window", expr: "sum(increase(ec_reconstruction_metrics_reconstruction_total[10m]))", unit: short }
+  - { title: "Failed EC reconstructions per DataNode", expr: "sum by (instance) (increase(ec_reconstruction_metrics_reconstruction_fails_total[10m]))", unit: short }
+  - { title: "Block groups reconstructed per second", expr: "sum(rate(ec_reconstruction_metrics_block_group_reconstruction_total[5m]))", unit: ops }
+see_also: [replication_supervisor, replication_manager, measured_replicator]

@@ -1,0 +1,19 @@
+title: Ozone build info
+description: One info series per service instance with its release version and git revision as labels, reported by every Ozone service; used to show running versions.
+tags: [version, build, revision, info, all-services]
+aliases: [Ozone version, build version, git revision, commit hash, release version, running version, version table, mixed versions, build info]
+overview: |
+  BuildInfoMetrics, registered by BaseHttpServer for each service. ozone_build_info is always 1 and carries the build identity in the labels version and revision, next to component, instance and hostname. Use it as an info series: group by or join on its labels, never chart its value.
+use_for:
+  - Table of running Ozone versions per instance
+  - Detect mixed versions in a cluster (rolling upgrade)
+  - Number of distinct revisions per service
+not:
+  - { term: "sum or rate of ozone_build_info", why: "the value is always 1", instead: "count by (version) or group by (component, instance, version, revision)" }
+prefer:
+  - "For finalization state use component_version."
+never_update: []
+examples:
+  - { title: "Instances per version and service", expr: 'count by (component, version) (ozone_build_info)', unit: short }
+  - { title: "Distinct versions in the cluster", expr: 'count(count by (version) (ozone_build_info))', unit: short }
+see_also: [component_version]

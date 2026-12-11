@@ -1,0 +1,18 @@
+title: Recon namespace summary tree
+description: Invalid-tree detections of the Recon NSSummary namespace tree used for disk usage and file size views. Reported by Recon only.
+tags: [recon, namespace, nssummary, tree]
+aliases: [NSSummary, namespace summary, invalid tree, invalid tree detection, invalid reference, namespace tree rebuild, Recon namespace, Recon tree]
+overview: |
+  NSSummaryMetrics is updated inside Recon when a namespace summary tree traversal finds an invalid reference. It holds a count since Recon start and the epoch time in milliseconds of the last detection (0 if none). Only Recon reports it.
+use_for:
+  - Alert when the Recon namespace tree was found invalid
+  - Time of the last invalid tree detection
+not:
+  - { term: "last_invalid_tree_detection_millis as a duration", why: "it is an epoch timestamp in ms, 0 when none", instead: "time() - value / 1000 for age, only when value > 0" }
+prefer:
+  - "For Recon background task health and sync use recon_task and recon_sync."
+never_update: []
+examples:
+  - { title: "Invalid tree detections in the last day", expr: "increase(ns_summary_metrics_invalid_tree_detection_count[1d])", unit: short }
+  - { title: "Time of the last invalid tree detection (0 if none)", expr: "max(ns_summary_metrics_last_invalid_tree_detection_millis)", unit: dateTimeAsIso }
+see_also: [recon_task, recon_sync]

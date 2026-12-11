@@ -1,0 +1,31 @@
+title: SCM block deletion and block RPC
+description: Block deletion pipeline of SCM (transactions, commands to datanodes, ACKs, pending backlog) and the OM to SCM block location RPC, reported by SCM.
+tags: [scm, block, deletion, delete, protocol]
+aliases: [block deletion, deleted block log, delete transactions, pending deletes, delete backlog, deletion command, delete ACK, block allocation RPC, ScmBlockLocationProtocol, SCMBlockDeletingService, OM to SCM block RPC]
+overview: |
+  ScmBlockDeletingServiceMetrics is updated by SCMBlockDeletingService and the deleted-block log. Delete transactions are
+  created from OM key deletes, assigned to datanodes in scans (some skipped for open containers or missing replicas),
+  sent as delete commands, then ACKed and removed once complete. The gauges for pending transactions, blocks and bytes are
+  read from the deleted-block log summary at each snapshot. Only the SCM leader runs the service. The
+  scm_block_location_protocol_* series come from ProtocolMessageMetrics of the OM to SCM block RPC server, one series per
+  message type in the type label.
+use_for:
+  - Delete backlog (pending transactions, blocks and bytes) on the SCM leader
+  - Delete transactions created versus completed
+  - Delete commands sent and their success or failure ACKs
+  - OM to SCM block RPC rate and mean latency by type (allocate, delete)
+not:
+  - { term: "sum the pending-deletion gauges across SCMs", why: "the service and its counters run on the leader only, and the backlog gauges are meant to be read on the leader", instead: "max across SCMs" }
+  - { term: "num_block_added_for_deletion_to_dn as a gauge", why: "it is declared a gauge but only increases", instead: "rate() or increase()" }
+  - { term: "scm_block_location_protocol_time as latency", why: "it is a sum of milliseconds per type", instead: "rate(time) / rate(counter) by type" }
+prefer:
+  - "For allocateBlock and deleteKeyBlocks latency use scm_performance; this group counts the RPCs by type."
+  - "For the OM side of key deletion use deleting_service; for the datanode side use block_deleting."
+never_update: []
+examples:
+  - { title: "Pending delete transactions", expr: "max(scm_block_deleting_service_num_block_deletion_transactions)", unit: short }
+  - { title: "Delete transactions created per second", expr: "max(rate(scm_block_deleting_service_num_block_deletion_transaction_created[5m]))", unit: ops }
+  - { title: "Delete transactions completed per second", expr: "max(rate(scm_block_deleting_service_num_block_deletion_transaction_completed[5m]))", unit: ops }
+  - { title: "Block location RPC per second by type", expr: "sum by (type) (rate(scm_block_location_protocol_counter[1m]))", unit: ops }
+  - { title: "Pending delete bytes (unreplicated)", expr: "max(scm_block_deleting_service_block_size_of_all_deletion_transactions)", unit: bytes }
+see_also: [scm_performance, scm_container, scm_datanode, block_deleting, deleting_service]

@@ -1,0 +1,10 @@
+{
+ "r1": "storage_container csm_metrics container_client datanode_queue",
+ "r2": "rocksdb rdb_metrics managed_rocks sst_file table_cache cache_metrics",
+ "r3": "om_metrics om_performance om_client om_lock omha_metrics ozone_manager om_snapshot",
+ "r4": "deleting_service key_lifecycle bucket_utilization db_checkpoint ns_summary block_deleting container_merkle ec_reconstruction disk_balancer on_demand measured_replicator replication_supervisor",
+ "r5": "scm_node scm_container scm_pipeline scm_block scm_metrics scm_performance scm_datanode scmha_metrics safe_mode",
+ "r6": "replication_manager container_balancer node_decommission event_queue recon_task recon_sync recon_scm recon_datanode",
+ "r7": "s3_gateway rpc rpcdetailed jvm_metrics ugi_metrics grpc http_server2 netty_metrics metrics_system component_version ozone_build",
+ "r8": "ratis_server ratis_log ratis_grpc ratis_leader ratis_state ratis_client volume_info volume_io volume_health volume_utilization background_volume container_data container_metadata container_health datanode_storage hdds_dispatcher xceiver_server command_handler"
+}

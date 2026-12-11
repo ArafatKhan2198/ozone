@@ -1,0 +1,22 @@
+title: OM lock wait and hold time
+description: How long OM threads wait for and hold the OzoneManagerLock read and write locks, reported by each OM, for finding lock contention behind slow requests.
+tags: [om, lock, contention, latency]
+aliases: [lock contention, lock wait, lock held, write lock, read lock, OzoneManagerLock, slow OM locking, bucket lock, volume lock, lock waiting time]
+overview: |
+  OMLockMetrics is updated by OzoneManagerLock on the first (non-reentrant) acquisition and release of a read or write lock. Each of the four stats (read and write, waiting and held) is a ConcurrentMutableStat in milliseconds with num_ops and avg_time. The time is measured in nanoseconds and truncated to whole milliseconds, so fast locks record 0 and avg_time reads low. Every OM reports its own values; the Recon series of the same name stays at 0.
+use_for:
+  - Write lock wait time per OM as a sign of contention
+  - How often locks are taken (lock acquisitions per second)
+  - Long lock hold times that block other requests
+not:
+  - { term: "avg_time of a lock stat as exact latency", why: "samples are truncated to whole ms, so sub-millisecond waits count as 0", instead: "treat any avg_time above 0 as a contention signal" }
+  - { term: "rate() on avg_time", why: "it is the mean of the last interval and keeps its value while idle", instead: "plot as is per OM; weight by rate(num_ops) to combine" }
+prefer:
+  - "For request latency broken down by step use om_performance; this group only shows lock time."
+never_update: []
+examples:
+  - { title: "Write lock acquisitions per second per OM", expr: "sum by (instance) (rate(om_lock_metrics_write_lock_waiting_time_num_ops{component=\"om\"}[1m]))", unit: ops }
+  - { title: "Write lock waiting time per OM", expr: "max by (instance) (om_lock_metrics_write_lock_waiting_time_avg_time{component=\"om\"})", unit: ms }
+  - { title: "Write lock held time per OM", expr: "max by (instance) (om_lock_metrics_write_lock_held_time_avg_time{component=\"om\"})", unit: ms }
+  - { title: "Read lock waiting time per OM", expr: "max by (instance) (om_lock_metrics_read_lock_waiting_time_avg_time{component=\"om\"})", unit: ms }
+see_also: [om_performance, om_metrics]

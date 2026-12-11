@@ -1,0 +1,30 @@
+source: Hadoop MutableStat / MutableQuantiles (hadoop-common 3.4.3) as used by Ozone's ConcurrentMutableStat
+suffixes:
+  num_ops:
+    type: counter
+    meaning: Total samples since start. Use rate() or increase().
+  i_num_ops:
+    type: gauge
+    meaning: Samples in the last publish interval that had samples.
+  avg_time:
+    type: gauge
+    meaning: Mean of the last interval that had samples. Keeps its value while idle. Never rate() it; to combine nodes weight
+      by the num_ops rate.
+  i_min_time:
+    type: gauge
+    meaning: Minimum in the last interval that had samples.
+  i_max_time:
+    type: gauge
+    meaning: Maximum in the last interval that had samples.
+  min_time:
+    type: gauge
+    meaning: Minimum since start. Only exists for extended stats.
+  max_time:
+    type: gauge
+    meaning: Maximum since start. Only exists for extended stats.
+  stdev_time:
+    type: gauge
+    meaning: Standard deviation of the last interval.
+  <interval>s<NN>th_percentile_<unit>:
+    type: gauge
+    meaning: NN-th percentile over a window of <interval> seconds. Per node. Never average across nodes.

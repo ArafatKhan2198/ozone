@@ -1,0 +1,22 @@
+title: SCM datanode protocol RPC
+description: Rate, mean latency and concurrency of datanode to SCM calls (GetVersion, Register, SendHeartbeat) by message type, reported by SCM.
+tags: [scm, datanode, rpc, heartbeat, latency]
+aliases: [datanode heartbeat rpc, SCMDatanodeProtocol, register datanode, datanode to SCM, SCM RPC by type, sendHeartbeat, protocol counter]
+overview: |
+  SCMDatanodeProtocolServer registers a ProtocolMessageMetrics for SCMDatanodeProtocol. It exposes one counter series, one
+  total-time series (milliseconds, Time.monotonicNow) and one concurrency gauge, with the message type in the type label.
+use_for:
+  - Datanode to SCM call rate by message type
+  - Mean latency of datanode calls to SCM by type
+  - Requests in flight on the datanode protocol
+not:
+  - { term: "scm_datanode_protocol_time raw value", why: "it is a growing sum of milliseconds", instead: "rate(time) / rate(counter) by type" }
+  - { term: "rate() on scm_datanode_protocol_concurrency", why: "it goes up and down, it is a gauge", instead: "plot it as is or max_over_time" }
+prefer:
+  - "For heartbeats and reports processed or failed use scm_node; for client and admin RPCs use scm_container."
+never_update: []
+examples:
+  - { title: "Datanode calls per second by type", expr: "sum by (type) (rate(scm_datanode_protocol_counter[1m]))", unit: ops }
+  - { title: "Mean call latency by type", expr: "sum by (type) (rate(scm_datanode_protocol_time[5m])) / sum by (type) (rate(scm_datanode_protocol_counter[5m]))", unit: ms }
+  - { title: "Requests in flight per SCM", expr: "max by (instance) (scm_datanode_protocol_concurrency)", unit: short }
+see_also: [scm_node, scm_container, scm_block]

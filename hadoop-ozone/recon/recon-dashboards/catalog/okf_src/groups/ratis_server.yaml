@@ -1,0 +1,28 @@
+title: Ratis server requests
+description: Raft server view of client requests on OM, SCM and DataNode Ratis groups - request timers, failures, queue and resource limits, retry cache, peer commit index, heartbeat age and gRPC message counts.
+tags: [ratis, raft, requests, retry-cache, latency]
+aliases: [Raft, Ratis server, client write latency, Raft write request, retry cache, commit index, peer commit index, request queue limit, throttling, watch request, follower heartbeat, stale read, OM HA write path, install snapshot]
+overview: |
+  RaftServerMetricsImpl in the Ratis server (Ratis 3.3.1) is reported by every service that runs a Raft group: OM, SCM and DataNodes (one Raft group per pipeline, told apart by the `group` label). It holds a timer per client request type (Read, StaleRead, Watch, Write), counters for failed requests and for queue and resource limit hits, gauges for the pending request queue and the retry cache, the commit index known for each peer, and per-peer heartbeat age on the leader. The ratis_server_message_metrics_* counters count the Raft gRPC calls (appendEntries, requestVote, installSnapshot, client ordered/unordered, groupManagement) started and completed on this server; the peer id is part of the name. Timers are exported in seconds.
+use_for:
+  - OM, SCM or DataNode Raft write request rate and latency
+  - Retry cache entries, hits and misses
+  - Client throttling: queue and byte-size limit hits, pending requests
+  - Commit index per peer and how long since the leader last heard from a follower
+  - Failed Raft client requests per node
+not:
+  - { term: "chart OM, SCM and DataNode Ratis metrics together", why: "all three services export the same metric names", instead: "filter by the component label, for example component=\"om\"" }
+  - { term: "chart ratis_server_<peer>_lastHeartbeatElapsedTime on followers", why: "it is recorded on the leader only", instead: "look at the leader and use max across the series" }
+  - { term: "read the timer series as nanoseconds", why: "the Prometheus exporter converts them to seconds", instead: "use unit s" }
+  - { term: "numRequestsByteSizeLimitHits as the combined resource limit", why: "it counts byte-size limit hits; numResourceLimitHits is the combined one", instead: "use each name as its own counter" }
+prefer:
+  - "For the Raft log write path (append, flush, sync) use ratis_log."
+  - "For leader-to-follower AppendEntries latency use ratis_grpc."
+  - "For elections and leader changes use ratis_leader."
+never_update: []
+examples:
+  - { title: "OM Raft write requests per second", expr: 'sum by (instance) (rate(ratis_server_clientWriteRequest_count{component="om"}[1m]))', unit: ops }
+  - { title: "OM Raft write latency p99 per node", expr: 'max by (instance) (ratis_server_clientWriteRequest{component="om",quantile="0.99"})', unit: s }
+  - { title: "OM retry cache hits in 5 minutes", expr: 'max by (instance) (increase(ratis_server_retryCacheHitCount{component="om"}[5m]))', unit: short }
+  - { title: "OM pending client requests in the queue", expr: 'max by (instance) (ratis_server_numPendingRequestInQueue{component="om"})', unit: short }
+see_also: [ratis_log, ratis_grpc, ratis_leader, ratis_state]

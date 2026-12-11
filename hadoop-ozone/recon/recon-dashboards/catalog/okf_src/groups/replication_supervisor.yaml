@@ -1,0 +1,22 @@
+title: DataNode replication supervisor
+description: DataNode queue and outcome counts of replication and reconstruction tasks (queued, in flight, success, failure, skipped, timeout), reported by each DataNode.
+tags: [datanode, replication, queue, reconstruction]
+aliases: [replication queue, replication supervisor, in-flight replication, replication backlog, replication streams, replication timeout, skipped replication, replication tasks, reconstruction tasks, replication slots]
+overview: |
+  ReplicationSupervisorMetrics reads ReplicationSupervisor on each DataNode when metrics are snapshotted. num_queued_replications counts tasks queued or running (decremented when a task finishes, so not only those waiting). num_in_flight_replications counts pending low and normal priority tasks. max_replication_streams is the pool size of the global executor and is not total capacity when per-volume push pools are enabled. The num_requested, success, failure, skipped and timeout values are declared as gauges but hold running totals that only grow and reset on DataNode restart. num_requested_replications counts tasks when they start running, not when submitted.
+use_for:
+  - Replication and reconstruction backlog per DataNode
+  - Replication success, failure, skip and timeout rates
+  - Replication pool size versus queued tasks
+not:
+  - { term: "num_queued_replications as tasks waiting only", why: "it includes tasks currently running", instead: "compare with max_replication_streams for saturation" }
+  - { term: "num_requested_replications as submitted tasks", why: "it is counted when a task starts running", instead: "num_queued_replications for backlog" }
+prefer:
+  - "For bytes transferred and per-task duration use measured_replicator; for SCM-side replication commands and under-replicated counts use replication_manager."
+never_update: []
+examples:
+  - { title: "Queued replication tasks per DataNode", expr: "max by (instance) (replication_supervisor_metrics_num_queued_replications)", unit: short }
+  - { title: "Successful replication tasks per second", expr: "sum(rate(replication_supervisor_metrics_num_success_replications[5m]))", unit: ops }
+  - { title: "Failed replication tasks per window", expr: "sum by (instance) (increase(replication_supervisor_metrics_num_failure_replications[10m]))", unit: short }
+  - { title: "Queued tasks relative to pool size", expr: "max by (instance) (replication_supervisor_metrics_num_queued_replications) / max by (instance) (replication_supervisor_metrics_max_replication_streams)", unit: short }
+see_also: [measured_replicator, replication_manager, ec_reconstruction, command_handler]

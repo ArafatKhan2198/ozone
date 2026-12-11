@@ -1,0 +1,27 @@
+title: SCM pipeline lifecycle
+description: Pipeline create, destroy and failure counters, creation latency and per-pipeline block allocation counts, reported by SCM.
+tags: [scm, pipeline, ratis, allocation, latency]
+aliases: [pipeline created, pipeline destroyed, pipeline creation failed, pipeline close, blocks allocated per pipeline, Ratis THREE, Ratis ONE, pipeline churn, pipeline creation latency, SCMPipelineMetrics]
+overview: |
+  SCMPipelineMetrics, updated by the SCM pipeline manager, counts pipelines created, allocated into the state manager,
+  destroyed and the failures of each step, and times pipeline creation. It also registers one counter per Ratis pipeline
+  that counts blocks allocated from it (the pipeline ID is part of the name), and removes it when the pipeline goes away.
+  Pipeline creation runs on the SCM leader, so after a leader change the counts are split between SCMs.
+use_for:
+  - Pipeline creation and destruction rate
+  - Pipeline creation, close and destroy failures
+  - Average pipeline creation time
+  - Blocks allocated per pipeline to see allocation skew
+not:
+  - { term: "num_pipeline_report_processed and num_pipeline_report_processing_failed", why: "nothing in SCM updates them", instead: "do not chart them" }
+  - { term: "rate() of pipeline_creation_latency_ns_avg_time", why: "it is an average of the last interval, not a counter", instead: "use it as is, or weight by rate(num_ops)" }
+prefer:
+  - "For datanodes and container states use scm_node and scm_container."
+never_update:
+  - scm_pipeline_metrics_num_pipeline_report_processed
+  - scm_pipeline_metrics_num_pipeline_report_processing_failed
+examples:
+  - { title: "Pipelines created per hour", expr: "sum(increase(scm_pipeline_metrics_num_pipeline_created{component=\"scm\"}[1h]))", unit: short }
+  - { title: "Pipeline creation failures per hour", expr: "sum(increase(scm_pipeline_metrics_num_pipeline_creation_failed{component=\"scm\"}[1h]))", unit: short }
+  - { title: "Pipeline creation latency per SCM", expr: "max by (instance) (scm_pipeline_metrics_pipeline_creation_latency_ns_avg_time{component=\"scm\"})", unit: ns }
+see_also: [scm_container, scm_node, scm_block, safe_mode]

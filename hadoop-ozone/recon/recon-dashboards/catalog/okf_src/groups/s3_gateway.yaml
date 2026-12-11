@@ -1,0 +1,34 @@
+title: S3 Gateway operations
+description: Per-operation success and failure counts, latencies and byte totals of S3 API requests (PutObject, GetObject, ListBuckets, multipart upload, tagging, ACL), reported by each S3 Gateway.
+tags: [s3, gateway, latency, errors, requests]
+aliases: [S3 requests per second, S3 error rate, S3 latency, PutObject, GetObject, HeadObject, DeleteObject, ListBuckets, ListObjects, multipart upload, CopyObject, s3g]
+overview: |
+  S3GatewayMetrics, updated by the S3 Gateway endpoints (ObjectEndpoint, BucketEndpoint, RootEndpoint, ObjectAclHandler and the tagging handlers), keeps for each S3 operation a success counter, a failure counter and one latency stat per outcome (<op>_success_latency_ns, <op>_failure_latency_ns, each exporting num_ops, avg_time and i_min/i_max). Operation names follow the Ozone names: create_key is PutObject, get_key is GetObject, head_key is HeadObject, delete_key is DeleteObject, get_bucket is ListObjects, list_s3_buckets is ListBuckets, create_multipart_key is UploadPart (UploadPartCopy is counted under copy_object, not create_multipart_key). Every S3 Gateway reports its own values, so sum across instances for the cluster. Latency runs from request start to the stats update, and for GetObject it includes streaming the body. Besides the per-operation rows there are byte totals (get_key_success_length, put_key_success_length, copy_object_success_length), list_key_count, three internal metadata latencies and the gauge pending_operations (requests in flight). HeadBucket has only a success counter, no failure counter. PutObjectAcl success and its success latency never update because the operation is not implemented, so every PutObjectAcl call is a failure.
+use_for:
+  - S3 requests per second by operation and per gateway
+  - S3 error rate overall and per operation
+  - Average latency of one S3 operation, for example GetObject or PutObject
+  - S3 upload and download throughput in bytes per second
+  - Requests in flight per gateway
+not:
+  - { term: "failure counts as a client-visible error", why: "DeleteObject of a missing key and HeadObject 404 count as failures although the client may treat them as normal", instead: "read delete_key and head_key failure ratios with that in mind" }
+  - { term: "num_ops of copy_key_metadata_latency_ns as the CopyObject count", why: "CopyObject records two samples per request", instead: "copy_object_success and copy_object_failure (both also include UploadPartCopy)" }
+  - { term: "put_key_success_length as PutObject-only bytes", why: "multipart part bytes are added before the part is committed", instead: "treat it as upload bytes through the gateway" }
+  - { term: "averaging avg_time across gateways", why: "avg_time keeps its last value while idle and gateways differ in load", instead: "weight by rate of num_ops" }
+prefer:
+  - "For OM-side time spent on the same requests use om_metrics; this group is measured at the S3 Gateway and includes the Ozone client and body streaming."
+never_update: []
+examples:
+  - title: "S3 requests per second by operation (PutObject, GetObject, HeadObject, DeleteObject, ListObjects, ListBuckets)"
+    expr: 'label_replace(sum(rate(s3_gateway_metrics_create_key_success[1m])) + sum(rate(s3_gateway_metrics_create_key_failure[1m])), "operation", "PutObject", "", "") or label_replace(sum(rate(s3_gateway_metrics_get_key_success[1m])) + sum(rate(s3_gateway_metrics_get_key_failure[1m])), "operation", "GetObject", "", "") or label_replace(sum(rate(s3_gateway_metrics_head_key_success[1m])) + sum(rate(s3_gateway_metrics_head_key_failure[1m])), "operation", "HeadObject", "", "") or label_replace(sum(rate(s3_gateway_metrics_delete_key_success[1m])) + sum(rate(s3_gateway_metrics_delete_key_failure[1m])), "operation", "DeleteObject", "", "") or label_replace(sum(rate(s3_gateway_metrics_get_bucket_success[1m])) + sum(rate(s3_gateway_metrics_get_bucket_failure[1m])), "operation", "ListObjects", "", "") or label_replace(sum(rate(s3_gateway_metrics_list_s3_buckets_success[1m])) + sum(rate(s3_gateway_metrics_list_s3_buckets_failure[1m])), "operation", "ListBuckets", "", "")'
+    unit: ops
+  - title: "S3 error rate for the main object and bucket operations"
+    expr: '(sum(rate(s3_gateway_metrics_create_key_failure[5m])) + sum(rate(s3_gateway_metrics_get_key_failure[5m])) + sum(rate(s3_gateway_metrics_head_key_failure[5m])) + sum(rate(s3_gateway_metrics_delete_key_failure[5m])) + sum(rate(s3_gateway_metrics_get_bucket_failure[5m])) + sum(rate(s3_gateway_metrics_list_s3_buckets_failure[5m]))) / ((sum(rate(s3_gateway_metrics_create_key_success[5m])) + sum(rate(s3_gateway_metrics_get_key_success[5m])) + sum(rate(s3_gateway_metrics_head_key_success[5m])) + sum(rate(s3_gateway_metrics_delete_key_success[5m])) + sum(rate(s3_gateway_metrics_get_bucket_success[5m])) + sum(rate(s3_gateway_metrics_list_s3_buckets_success[5m]))) + (sum(rate(s3_gateway_metrics_create_key_failure[5m])) + sum(rate(s3_gateway_metrics_get_key_failure[5m])) + sum(rate(s3_gateway_metrics_head_key_failure[5m])) + sum(rate(s3_gateway_metrics_delete_key_failure[5m])) + sum(rate(s3_gateway_metrics_get_bucket_failure[5m])) + sum(rate(s3_gateway_metrics_list_s3_buckets_failure[5m]))))'
+    unit: percentunit
+  - title: "GetObject average latency, weighted across gateways"
+    expr: "sum(rate(s3_gateway_metrics_get_key_success_latency_ns_num_ops[1m]) * s3_gateway_metrics_get_key_success_latency_ns_avg_time) / sum(rate(s3_gateway_metrics_get_key_success_latency_ns_num_ops[1m]))"
+    unit: ns
+  - title: "S3 download and upload bytes per second"
+    expr: 'label_replace(sum(rate(s3_gateway_metrics_get_key_success_length[1m])), "direction", "download", "", "") or label_replace(sum(rate(s3_gateway_metrics_put_key_success_length[1m])), "direction", "upload", "", "")'
+    unit: Bps
+see_also: [om_metrics, jvm_metrics]

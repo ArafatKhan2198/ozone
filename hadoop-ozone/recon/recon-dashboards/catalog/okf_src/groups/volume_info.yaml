@@ -1,0 +1,26 @@
+title: DataNode volume space and limits
+description: Per-disk capacity, used, available and reserved space, min-free-space limits, rejected writes and scan counts for each DataNode HDDS volume, reported by the DataNode.
+tags: [datanode, volume, disk, capacity, space]
+aliases: [disk usage, disk full, volume capacity, free space, reserved space, min free space, DISK_OUT_OF_SPACE, rejected writes, hdds volume, storagedirectory, non-ozone used, disk space DataNode]
+overview: |
+  VolumeInfoMetrics, created for each HddsVolume (hence one set of series per DataNode disk), publishes space figures read at snapshot time from the volume usage object, plus counters bumped by AvailableSpaceFilter (container create checks), ContainerUtils (write space checks), HddsVolume and StorageVolumeChecker (scans). The middle part of every metric name comes from the volume root path with slashes turned into underscores, so a DataNode whose volumes are mounted elsewhere has differently named metrics. Split per disk with the storagedirectory label. The ozone_* figures are after reserved-space adjustment; the filesystem_* figures are the raw OS view and include non-Ozone data.
+use_for:
+  - Per-disk and per-DataNode Ozone used, available and capacity
+  - Which volumes are full or near the hard min-free-space limit
+  - Write and container-create rejections caused by lack of space
+  - Non-Ozone usage compared with the reserved space
+  - Volume scan frequency and compaction time of the container DB
+not:
+  - { term: "sum num_*_requests_* counters as the number of failed client writes", why: "container create checks are counted per volume tested, so one create can count on several volumes", instead: "use them as a trend and alert on any increase" }
+  - { term: "filesystem_available as space Ozone can still use", why: "it is the raw OS free space and ignores reserved space and committed bytes", instead: "ozone_available, and compare with hard_min_free_space" }
+  - { term: "hard-coded metric names for a different mount point", why: "the volume path is part of the metric name", instead: "check the names present in Prometheus first and group by the storagedirectory label" }
+prefer:
+  - "For the number of failed or healthy disks use volume_health; for per-DataNode totals across all disks use datanode_storage."
+  - "For disk read and write throughput and latency use volume_io."
+never_update: []
+examples:
+  - { title: "Ozone used share per volume", expr: "max by (instance, storagedirectory) (volume_info_metrics_data_hdds_ozone_used / volume_info_metrics_data_hdds_ozone_capacity)", unit: percentunit }
+  - { title: "Ozone available space per DataNode", expr: "sum by (instance) (volume_info_metrics_data_hdds_ozone_available)", unit: bytes }
+  - { title: "Writes rejected for lack of space", expr: "sum by (instance) (increase(volume_info_metrics_data_hdds_num_write_requests_rejected_hard_min_free_space[5m]))", unit: short }
+  - { title: "Volumes that cannot take more writes", expr: "max by (instance, storagedirectory) (volume_info_metrics_data_hdds_available_space_insufficient)", unit: short }
+see_also: [volume_health, volume_io, datanode_storage, container_data]

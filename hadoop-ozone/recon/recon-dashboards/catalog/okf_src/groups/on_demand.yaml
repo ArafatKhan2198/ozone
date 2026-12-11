@@ -1,0 +1,19 @@
+title: On-demand container scanner
+description: DataNode on-demand container scanner totals, containers scanned and containers newly marked unhealthy, reported by each DataNode.
+tags: [datanode, scanner, container, unhealthy]
+aliases: [on-demand scanner, container scanner, scan container, unhealthy container, corrupt container, bit rot, container integrity, container scan on read error]
+overview: |
+  AbstractContainerScannerMetrics, instantiated as the OnDemandContainerScanner metrics on each DataNode and updated through ContainerScanHelper. num_containers_scanned counts containers whose on-demand scan completed. num_un_healthy_containers counts containers newly marked unhealthy, so containers already unhealthy are not counted again. Both are declared as gauges but only grow until the DataNode restarts, nothing resets them for on-demand scans.
+use_for:
+  - Containers marked unhealthy by on-demand scans
+  - How many containers the on-demand scanner has scanned
+not:
+  - { term: "num_scan_iterations as scan activity", why: "only the background scanner increments it, so it stays 0 here", instead: "num_containers_scanned" }
+prefer:
+  - "For container health counts seen by SCM (missing, under-replicated, unhealthy) use replication_manager; for the background data scanner use container_data; this group is only the on-demand scanner."
+never_update:
+  - on_demand_scanner_metrics_num_scan_iterations
+examples:
+  - { title: "Containers newly marked unhealthy per DataNode", expr: "sum by (instance) (increase(on_demand_scanner_metrics_num_un_healthy_containers[1h]))", unit: short }
+  - { title: "On-demand scans completed per window", expr: "sum(increase(on_demand_scanner_metrics_num_containers_scanned[10m]))", unit: short }
+see_also: [container_merkle, container_data, replication_manager]

@@ -1,0 +1,19 @@
+title: Component version and finalization
+description: Software version and apparent (finalized) version of each OM, SCM, DataNode and Recon, used to see rolling upgrade and finalization state.
+tags: [upgrade, finalization, version, om, scm, datanode]
+aliases: [software version, apparent version, finalize, finalization, rolling upgrade, upgrade, upgrade status, pre-finalized, version mismatch, upgrade progress]
+overview: |
+  ComponentVersionManagerMetrics, registered by each service's component version manager. software_version is the version of the code the node runs, apparent_version the version currently finalized and in use, both as serialized integers. They are equal on a finalized node and the apparent version is lower after a software upgrade until finalization. Reported per node with component and instance labels.
+use_for:
+  - Which nodes are not finalized after an upgrade
+  - Software version spread across nodes (rolling upgrade)
+  - Finalization progress per service
+not:
+  - { term: "avg or sum of the version values", why: "they are serialized version numbers, not quantities", instead: "show per instance as a table or stat" }
+prefer:
+  - "For the release string and git revision use ozone_build."
+never_update: []
+examples:
+  - { title: "Software version per node", expr: 'max by (component, instance) (component_version_manager_metrics_software_version)', unit: short }
+  - { title: "Software minus apparent version per node (0 = finalized)", expr: 'component_version_manager_metrics_software_version - component_version_manager_metrics_apparent_version', unit: short }
+see_also: [ozone_build]

@@ -1,0 +1,21 @@
+title: Ozone volume quota and namespace
+description: Space quota, namespace quota and bucket count per Ozone volume (the namespace entity, not a disk), published by the Ozone Manager.
+tags: [om, volume, quota, namespace, capacity]
+aliases: [volume quota, space quota, namespace quota, bucket count per volume, quota usage, quota exceeded, s3v, volume bucket limit, ozone volume usage]
+overview: |
+  Published by the OM for each Ozone volume (tag volumename) from the volume's quotaInBytes, quotaInNamespace and usedNamespace; one series per volume on each OM. Quotas are -1 when not set. The used figure here is the number of buckets in the volume (usedNamespace), not bytes; used bytes per volume are not in this group. Despite the name, this group has nothing to do with DataNode disks.
+use_for:
+  - Bucket count versus namespace quota per Ozone volume (divide only where the quota is above 0)
+  - Which Ozone volumes have a space or namespace quota set
+not:
+  - { term: "sum across OMs", why: "each OM reports the same volume values", instead: "max by (volumename)" }
+  - { term: "ratio with a quota of -1", why: "-1 means no quota is set", instead: "filter the quota with > 0 before dividing" }
+  - { term: "volume_utilization as disk usage of DataNode volumes", why: "it describes Ozone volumes, a namespace entity", instead: "volume_info or datanode_storage for disk space" }
+prefer:
+  - "For bucket-level usage and quota use bucket_utilization; for DataNode disk space use volume_info or datanode_storage."
+never_update: []
+examples:
+  - { title: "Buckets per Ozone volume", expr: "max by (volumename) (volume_utilization_metrics_volume_used_namespace)", unit: short }
+  - { title: "Space quota per Ozone volume (-1 means none)", expr: "max by (volumename) (volume_utilization_metrics_volume_quota_bytes)", unit: bytes }
+  - { title: "Namespace quota per Ozone volume (-1 means none)", expr: "max by (volumename) (volume_utilization_metrics_volume_quota_namespace)", unit: short }
+see_also: [bucket_utilization, ozone_manager, volume_info]

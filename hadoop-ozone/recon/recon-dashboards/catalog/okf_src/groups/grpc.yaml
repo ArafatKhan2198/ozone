@@ -1,0 +1,23 @@
+title: OM gRPC server
+description: Request rate, queue and processing time, bytes and connections of the Ozone Manager gRPC server, used by clients (for example the S3 Gateway) only when the gRPC OM transport is configured; reported by OM only.
+tags: [grpc, om, latency, throughput, connections]
+aliases: [OM gRPC, gRPC latency, gRPC processing time, gRPC queue time, gRPC connections, S3 gateway to OM, open client connections, gRPC bytes, gRPC throughput, OM transport]
+overview: |
+  GrpcMetrics, updated by GrpcMetricsServerRequestInterceptor and the transport listener of the OM gRPC server (GrpcOzoneManagerServer). Only Ozone Manager exports these series, one per OM. Queue time runs from the call being accepted to its first request message, processing time from that message to the call completing, both in ns. Byte counters count serialized protobuf messages. The unknown_messages counters should stay at 0. The default OM client transport is Hadoop RPC (ozone.om.transport.class), so these series stay at 0 unless clients are configured to use the gRPC transport.
+use_for:
+  - gRPC request rate per OM
+  - gRPC processing and queue time per OM
+  - Open gRPC client connections per OM
+  - gRPC bytes in and out per second
+not:
+  - { term: "grpc_grpc_*_avg_time in milliseconds", why: "the unit is ns, unlike Hadoop RPC", instead: "use unit ns" }
+  - { term: "rate() on grpc_grpc_processing_time_avg_time", why: "avg_time is a gauge of the last interval", instead: "chart as is per OM, or weight by rate of num_ops" }
+prefer:
+  - "For the Hadoop RPC server of OM (port 9862) use rpc; this group is the separate gRPC server."
+never_update: []
+examples:
+  - { title: "gRPC calls per second per OM", expr: 'sum by (instance) (rate(grpc_grpc_processing_time_num_ops[1m]))', unit: ops }
+  - { title: "gRPC processing time per OM", expr: 'max by (instance) (grpc_grpc_processing_time_avg_time)', unit: ns }
+  - { title: "gRPC queue time per OM", expr: 'max by (instance) (grpc_grpc_queue_time_avg_time)', unit: ns }
+  - { title: "Open gRPC client connections per OM", expr: 'max by (instance) (grpc_num_open_client_connections)', unit: short }
+see_also: [rpc, rpcdetailed]

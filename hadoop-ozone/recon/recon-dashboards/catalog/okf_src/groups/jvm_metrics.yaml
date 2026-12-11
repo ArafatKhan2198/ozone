@@ -1,0 +1,26 @@
+title: JVM memory, GC, threads, CPU
+description: Heap, non-heap, garbage collection, thread-state and CPU load of each Ozone JVM, reported by every service (OM, SCM, DataNode, S3 Gateway, Recon); pick one service with the component label.
+tags: [jvm, memory, gc, threads, cpu, all-services]
+aliases: [GC pause, GC time, heap, heap used, memory, garbage collection, threads, thread count, CPU, CPU load, non-heap, G1]
+overview: |
+  JvmMetrics from hadoop-common for memory, GC and thread counts, plus Ozone's CpuMetrics for the cpu_* gauges. Every Ozone service registers the same names, so each series carries component, instance, processname and hostname labels. GC counters exist as a total over all collectors and as one counter per collector (G1 Young Generation, G1 Old Generation, G1 Concurrent GC); the per-collector names depend on the GC in use. Memory values are in MiB, not bytes. Thread gauges count Java threads by state at publish time. CPU gauges are fractions from 0 to 1 and can be negative when the JVM cannot read the load.
+use_for:
+  - Heap used versus max for one service
+  - GC time and GC rate per service (pause pressure)
+  - Thread count by state per service
+  - JVM and host CPU load per node
+  - Non-heap and metaspace growth
+not:
+  - { term: "jvm_metrics_mem_* with the bytes unit", why: "the values are MiB", instead: "use the Grafana unit mbytes (MiB), or multiply by 1048576" }
+  - { term: "jvm_metrics_mem_heap_max_m or mem_non_heap_max_m as a divisor without a filter", why: "they are -1 when the max is undefined", instead: "filter > 0 before used/max" }
+  - { term: "sum of jvm_metrics_* across components", why: "all services report the same names, so the total mixes OM, SCM, DataNode and others", instead: "filter or group by component and instance" }
+  - { term: "jvm_metrics_cpu_* negative values", why: "negative means the load is not available", instead: "filter >= 0" }
+prefer:
+  - "For off-heap Netty memory use netty_metrics; this group is heap and non-heap only."
+never_update: []
+examples:
+  - { title: "OM heap used per OM", expr: 'max by (instance) (jvm_metrics_mem_heap_used_m{component="om"})', unit: mbytes }
+  - { title: "Heap used percent of max, per DataNode", expr: 'jvm_metrics_mem_heap_used_m{component="datanode"} / (jvm_metrics_mem_heap_max_m{component="datanode"} > 0)', unit: percentunit }
+  - { title: "GC time as a fraction of wall time, per instance", expr: 'sum by (instance) (rate(jvm_metrics_gc_time_millis[1m])) / 1000', unit: percentunit }
+  - { title: "Mean GC pause per collection, SCM", expr: 'sum by (instance) (rate(jvm_metrics_gc_time_millis{component="scm"}[5m])) / sum by (instance) (rate(jvm_metrics_gc_count{component="scm"}[5m]))', unit: ms }
+see_also: [netty_metrics, http_server2, metrics_system]

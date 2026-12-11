@@ -1,0 +1,12 @@
+# Review rt-scm: SCM topics
+- topics/scm-containers-replication-manager.md: x-ozone-not 1 instead: "max across SCMs" -> current leader's series, max only for counters and queue sizes; why adds "Recon report 0" (replication_manager.md Watch out: stale former-leader gauge can win under max; Recon gauges stay 0; Prometheus: recon series = 0)
+- topics/scm-containers-replication-manager.md: Watch out: "scm_container_metrics_* same on every SCM and Recon" -> every SCM only (Prometheus: no component=recon series for scm_container_metrics_*)
+- topics/scm-containers-replication-manager.md: Watch out: added Recon exports replication_manager_metrics_* but gauges stay 0 (replication_manager.md overview)
+- topics/scm-containers-replication-manager.md: table, report counters: "failed `max`" -> failed `increase(...[1h])` (counter, kind per scm_container.md)
+- topics/scm-containers-replication-manager.md: table, container_health_task: "no counts" -> "Recon only, counts task runs"
+- topics/scm-containers-replication-manager.md: removed "keeping up with container reports" question, "alert on missing" and the replication-commands panel bullet (size limit 5000; example kept)
+- topics/scm-node-health-decommission.md: table: volume_failures annotated "datanodes with a failed volume" (scm_node.md: counts datanodes, not volumes)
+- topics/scm-node-health-decommission.md: removed non-writable example (size limit; metric remains in table)
+- topics/scm-pipelines.md: description/x-ozone-not: "Recon mirrors / reports the same counters as the SCM that created the pipelines" -> "Recon also exports these series" (Prometheus: recon series exist, equality with scm1 not provable)
+- No change needed: scm-safe-mode, scm-block-allocation-deletion, scm-container-balancer (names, kinds, units, links, groups checked; all 41 examples returned series)
+- Unresolved: none

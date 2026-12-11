@@ -1,0 +1,15 @@
+title: Ratis client message counters
+description: Per-client counters of Raft gRPC calls started by a Ratis client, for example groupManagement; reported by any service that embeds a Ratis client.
+tags: [ratis, client, grpc, raft]
+aliases: [Ratis client, client message metrics, groupManagement, Raft client RPC, AdminProtocolService, RaftClient, group management, Ratis client calls]
+overview: |
+  MessageMetrics in ratis-grpc counts RPCs started by a Ratis client. The metric name is built at run time from the client id, the group uuid, the gRPC service and the method, so each client instance and group creates its own series. The only entry in the catalog is the AdminProtocolService groupManagement started counter. It counts RPC starts, not completions.
+use_for:
+  - Group management calls issued by a Ratis client
+not:
+  - { term: "a fixed metric name in a dashboard", why: "the client id and group uuid are part of the name and change on restart", instead: "select with a name regex" }
+prefer:
+  - "For server-side counts of the same Raft gRPC calls use ratis_server (ratis_server_message_metrics_*)."
+never_update: []
+examples: []
+see_also: [ratis_server, ratis_grpc]

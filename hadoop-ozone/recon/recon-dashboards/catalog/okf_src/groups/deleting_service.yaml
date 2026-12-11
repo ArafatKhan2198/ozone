@@ -1,0 +1,26 @@
+title: OM key and directory deletion
+description: Progress of the OM background services that purge deleted keys and directories and reclaim space (active object store and snapshots). Reported by the OM; only the leader OM does the work.
+tags: [om, deletion, space, reclaim, snapshot]
+aliases: [key deleting service, directory deleting service, KeyDeletingService, DirectoryDeletingService, purge, space reclaim, deleted keys, deleted table, snapshot reclaim, stalled deletion, reclaimed bytes]
+overview: |
+  DeletingServiceMetrics is updated by KeyDeletingService and DirectoryDeletingService, which run only on the leader OM, and by the Ratis purge handlers OMKeyPurgeRequest and OMDirectoriesPurgeRequestWithFSO, which run on every OM. The *_last gauges describe one run and are overwritten at the end of each run, with separate sets for the active object store (aos) and for snapshots (snap). The num_* counters are cumulative since OM start. The *_in_interval gauges accumulate since a daily reset.
+use_for:
+  - Is the key or directory deletion service running or stalled (age of the last run timestamp)
+  - Keys and bytes reclaimed per run, and keys that could not be reclaimed yet (snapshot references)
+  - Rate of keys and directories sent for purge versus actually purged
+  - Space reclaimed in the last 24 hours
+not:
+  - { term: "sum across OMs of num_keys_purged, num_dirs_purged, num_sub_dirs_moved_to_deleted_dir_table, num_sub_files_moved_to_deleted_table, num_rename_entries_purged", why: "purge requests are applied on every OM, so a sum multiplies the value", instead: "max across OMs, or one OM" }
+  - { term: "rate() of the *_last gauges", why: "they hold the result of one run, not a cumulative total", instead: "chart as is, max across OMs" }
+  - { term: "metrics_reset_time_stamp in milliseconds", why: "it is epoch seconds, the other timestamps are ms", instead: "time() - value" }
+  - { term: "rate() of keys_reclaimed_in_interval or reclaimed_size_in_interval", why: "they drop to 0 at the daily reset", instead: "chart as is, max across OMs" }
+prefer:
+  - "For the datanode-side block deletion that follows, use block_deleting; for SCM delete transactions and commands to DataNodes use scm_block; this group is the OM metadata side."
+  - "For snapshot create, diff and purge operation counts use om_snapshot."
+never_update: []
+examples:
+  - { title: "Keys sent for purge per second", expr: "sum(rate(deleting_service_metrics_num_keys_sent_for_purge[5m]))", unit: ops }
+  - { title: "Keys actually purged per second (applied on every OM)", expr: "max(rate(deleting_service_metrics_num_keys_purged[5m]))", unit: ops }
+  - { title: "Age of the last KeyDeletingService run", expr: "time() - max(deleting_service_metrics_kds_last_run_timestamp) / 1000", unit: s }
+  - { title: "Bytes reclaimed in the last 24 hour interval", expr: "max(deleting_service_metrics_reclaimed_size_in_interval)", unit: bytes }
+see_also: [block_deleting, scm_block, om_snapshot, om_metrics, key_lifecycle]

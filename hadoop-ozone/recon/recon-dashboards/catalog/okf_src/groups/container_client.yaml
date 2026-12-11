@@ -1,0 +1,38 @@
+title: Ozone client write and hsync
+description: Write chunk volume and hsync/flush latency measured inside Ozone client processes, reported by the S3 Gateway and by DataNodes (EC reconstruction), not DataNode command latency.
+tags: [client, write, hsync, latency, flush]
+aliases: [hsync latency, hflush, flush latency, client write chunk, watchForCommit, putBlock flush, client side latency, write path from client, hsync to datanode, hsync to OM]
+overview: |
+  ContainerClientMetrics is a per-process singleton created by the Ozone client (RpcClient, as in the S3 Gateway) and by the DataNode EC reconstruction coordinator, and updated by BlockOutputStream, BlockOutputStreamEntry and KeyOutputStream. It counts writeChunk calls and bytes, flushes triggered by a full buffer, and times the pieces of hsync and flush: hsync_latency (only the hsyncKey step of KeyOutputStream.hsync), om_hsync_latency (the OM call), dn_hsync_latency (the DataNode hsync of the block stream, not included in hsync_latency), and the phases inside BlockOutputStream (send, wait for flush, watchForCommit). Latencies are reported both as rate stats (num_ops, avg_time) and as quantile gauges over 60, 300 and 900 second windows, each with a matching num_ops gauge for the window sample count. The series belong to the client process that hosts the client, so there is one set per client instance.
+use_for:
+  - Client write chunk calls and bytes per second
+  - hsync latency percentiles seen by the client: OM call (om_hsync_latency) and DataNode call (dn_hsync_latency)
+  - Time spent waiting for Ratis watchForCommit on putBlock
+  - How often writes flush because the buffer filled
+not:
+  - { term: "hsync_*_ns rates as the hsync rate", why: "they are recorded on every flush() and close() of a block stream, not only hsync", instead: "hsync_latency (one sample per KeyOutputStream.hsync call)" }
+  - { term: "average percentile gauges across clients", why: "percentiles cannot be averaged", instead: "chart per instance, or max by (instance)" }
+  - { term: "rate() on the *_latency<window>s_num_ops keys", why: "they are gauges that reset each window", instead: "plot as is to see whether the percentiles have samples" }
+prefer:
+  - "For DataNode-side latency of GetBlock, WriteChunk and PutBlock use storage_container; this group is measured in the client."
+  - "For the Ratis state machine on the DataNode use csm_metrics."
+never_update:
+  - container_client_metrics_get_block_latency
+  - container_client_metrics_get_committed_block_length_latency
+  - container_client_metrics_get_small_file_latency
+  - container_client_metrics_list_block_latency
+  - container_client_metrics_read_chunk_latency
+examples:
+  - title: "Client write chunk bytes per second"
+    expr: "sum by (instance) (rate(container_client_metrics_total_write_chunk_bytes[1m]))"
+    unit: Bps
+  - title: "hsync (hsyncKey step) p99 latency per client, 60s window"
+    expr: "max by (instance) (container_client_metrics_hsync_latency60s99th_percentile_latency)"
+    unit: ns
+  - title: "watchForCommit average latency per client"
+    expr: "sum by (instance) (rate(container_client_metrics_hsync_watch_for_commit_ns_num_ops[1m]) * container_client_metrics_hsync_watch_for_commit_ns_avg_time) / sum by (instance) (rate(container_client_metrics_hsync_watch_for_commit_ns_num_ops[1m]))"
+    unit: ns
+  - title: "Flushes forced by a full buffer per second"
+    expr: "sum by (instance) (rate(container_client_metrics_flushes_during_write[1m]))"
+    unit: ops
+see_also: [storage_container, csm_metrics, om_client]

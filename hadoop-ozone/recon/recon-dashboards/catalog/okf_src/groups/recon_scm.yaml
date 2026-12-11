@@ -1,0 +1,28 @@
+title: Recon SCM container sync
+description: Status, duration and container count drift of the sync that copies container state from SCM into Recon, per container state (open, closed, quasi-closed, deleted); reported by Recon.
+tags: [recon, scm, container, sync, drift]
+aliases: [Recon SCM sync, container sync, container drift, Recon missing containers, SCM Recon mismatch, container count drift, sync status, container sync duration, Recon behind SCM, Recon container count]
+overview: |
+  ReconScmContainerSyncMetrics is updated by ReconStorageContainerManagerFacade (whole sync status and duration) and ReconStorageContainerSyncHelper (per state passes). The status gauge has one value per sync (0 initial, 1 in progress, 2 last succeeded, 3 last failed). For each of OPEN, CLOSED, QUASI_CLOSED and DELETED there is a drift gauge, SCM count minus Recon count read at the start of the last pass, and a duration gauge of the last pass. All values are gauges that keep their last value until the next pass. Recon is a single instance.
+use_for:
+  - Is the container sync healthy (status timeline)
+  - Containers SCM has that Recon is missing, per state
+  - Slow sync passes, total and per container state
+not:
+  - { term: "rate() on the duration or drift gauges", why: "they are last-pass gauges, not counters", instead: "plot as is, or max_over_time to find slow passes" }
+  - { term: "status 0 as idle", why: "0 is only the value before the first sync; it is never set again", instead: "treat 2 as healthy and 3 as failed" }
+prefer:
+  - "For container and pipeline state inside SCM itself use scm_container and scm_pipeline."
+  - "For the Recon container health task's success, failure and duration use container_health."
+never_update: []
+examples:
+  - title: "SCM container sync status"
+    expr: "max(recon_scm_container_sync_metrics_scm_container_sync_status)"
+    unit: short
+  - title: "Container count drift per state"
+    expr: '{__name__=~"recon_scm_container_sync_metrics_.*_container_count_drift"}'
+    unit: short
+  - title: "Last container sync duration"
+    expr: "max(recon_scm_container_sync_metrics_scm_container_sync_duration_ms)"
+    unit: ms
+see_also: [recon_task, scm_container, container_health]

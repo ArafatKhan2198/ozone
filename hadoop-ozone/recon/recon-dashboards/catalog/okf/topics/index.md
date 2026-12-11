@@ -1,0 +1,26 @@
+# Topics
+
+* [DataNode block deletion](datanode-block-deletion.md) - Delete transactions received from SCM, blocks pending and deleted, and bytes reclaimed on DataNodes; reported by each DataNode.
+* [DataNode container replication and reconstruction](datanode-container-replication.md) - Container replication, EC reconstruction, Merkle tree reconciliation and container scans on DataNodes, plus SCM command queues; reported by each DataNode.
+* [DataNode Ratis pipelines](datanode-ratis-pipelines.md) - Raft health of the Ratis pipelines on DataNodes - log append and sync latency, leader and followers, heartbeats, elections, apply lag; use component="datanode". Reported by each DataNode.
+* [DataNode read path](datanode-read-path.md) - Read throughput, latency and short-circuit (local domain socket) versus gRPC share of GetBlock and ReadChunk on DataNodes; reported by each DataNode.
+* [DataNode volumes and disks](datanode-volumes-disks.md) - DataNode disk capacity and usage, disk I/O throughput and latency, failed volumes, volume scanner and disk balancer; reported by each DataNode.
+* [DataNode write path](datanode-write-path.md) - WriteChunk and PutBlock throughput and latency on DataNodes, Ratis applyTransaction, and client write and hsync latency; reported by DataNodes and by the client process.
+* [SCM and Recon event queue backlog](event-queues.md) - Backlog, throughput and failures of the internal event queue per handler (container report, incremental container report, node report) in SCM and Recon, with report counters from SCM.
+* [JVM heap, GC and threads per service](jvm-gc.md) - GC pause pressure, heap and non-heap memory, thread states and CPU load of each Ozone JVM (OM, SCM, DataNode, S3 Gateway, Recon), chosen by the component label.
+* [OM HA, leader and Ratis health](om-ha-ratis.md) - Which Ozone Manager is the leader, failovers, commit index lag between OMs, Ratis write latency and the OM double buffer; reported by each OM (component="om").
+* [OM key deletion and lifecycle](om-key-deletion-lifecycle.md) - Progress, backlog and errors of the OM key, directory and snapshot deletion services and the lifecycle (expiration) service, plus the DataNode block deletion that follows.
+* [OM locks and caches](om-locks-caches.md) - OM lock wait and hold time, table cache hit ratio and size, RocksDB block cache and other caches that explain slow Ozone Manager requests; reported by each OM.
+* [OM request rates and latency](om-request-rates-latency.md) - Rate, latency and failures of Ozone Manager key, bucket and volume operations (create, lookup, list, delete, commit); reported by each OM.
+* [OM snapshots](om-snapshots.md) - Ozone snapshot create, diff, delete, purge, defragmentation, SST pruning and checkpoint activity and disk usage; reported by each OM.
+* [Ratis consensus health (OM, SCM, DataNode)](ratis-consensus.md) - Ratis leader elections, follower replication lag, log append and sync latency and client write latency for OM, SCM and DataNode Raft groups; always filter by the component label.
+* [Recon tasks and sync lag](recon-tasks-sync.md) - Recon task runtime and failures, event buffer backlog, and sync with OM (delta, full snapshot) and SCM (container sync drift); reported by Recon.
+* [RocksDB health per metadata DB](rocksdb-health.md) - RocksDB write stalls, compaction backlog, block cache hit ratio, memtables and SST size per DB (om_db, scm_db, DataNode container DBs, Recon DBs), reported by OM, SCM, DataNode and Recon.
+* [RPC and gRPC request load per service](rpc-server-clients.md) - Hadoop RPC and OM gRPC request rate, queue time, processing time, handler saturation and authentication failures per service (OM, SCM, DataNode, Recon), selected by the component label.
+* [S3 Gateway request rate, errors and latency](s3-gateway-requests.md) - S3 API request rate, error rate and latency per operation (PutObject, GetObject, multipart, list, delete), reported by each S3 Gateway, with OM-side load and gateway health.
+* [SCM block allocation and deletion](scm-block-allocation-deletion.md) - allocateBlock latency and failures, block deletion transactions, ACKs and pending deletes, reported by SCM, with the OM and DataNode side of the same work.
+* [SCM container balancer](scm-container-balancer.md) - Container balancer iterations, container moves, data moved and unbalanced datanodes; reported by the SCM leader that runs the balancer.
+* [SCM containers and Replication Manager](scm-containers-replication-manager.md) - Container counts by state and Replication Manager health (under-, over-replicated, missing, in-flight replication); Replication Manager runs on the SCM leader only.
+* [SCM datanode health and decommission](scm-node-health-decommission.md) - Healthy, stale and dead datanodes, non-writable nodes, and decommission or maintenance progress as seen by SCM; Recon reports the same node values.
+* [SCM pipelines](scm-pipelines.md) - Pipeline creation, destruction and failures, creation latency and blocks allocated per pipeline, reported by SCM (Recon also exports the counters).
+* [SCM safe mode](scm-safe-mode.md) - Is SCM in safe mode, and which exit rules (datanodes, containers, pipelines) are satisfied; reported by SCM.

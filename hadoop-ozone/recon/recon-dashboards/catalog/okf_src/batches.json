@@ -1,0 +1,14 @@
+{
+ "dn2": "volume_info volume_io volume_health volume_utilization background_volume container_data container_metadata container_health datanode_storage hdds_dispatcher xceiver_server command_handler",
+ "dn3": "container_merkle ec_reconstruction disk_balancer on_demand block_deleting measured_replicator replication_supervisor",
+ "om1": "om_metrics",
+ "om2": "om_performance om_client om_lock omha_metrics ozone_manager om_snapshot",
+ "om3": "deleting_service key_lifecycle bucket_utilization table_cache db_checkpoint sst_file ns_summary cache_metrics rdb_metrics managed_rocks",
+ "scm1": "scm_node scm_container scm_pipeline scm_block scm_metrics scm_performance scm_datanode scmha_metrics safe_mode",
+ "scm2": "replication_manager container_balancer node_decommission",
+ "eq": "event_queue",
+ "s3": "s3_gateway",
+ "recon": "recon_task recon_sync recon_scm recon_datanode",
+ "shared": "rpc rpcdetailed jvm_metrics ugi_metrics grpc http_server2 netty_metrics metrics_system component_version ozone_build",
+ "ratis": "ratis_server ratis_log ratis_grpc ratis_leader ratis_state ratis_client"
+}

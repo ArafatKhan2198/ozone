@@ -1,0 +1,18 @@
+title: OM HA leader state
+description: Shows which Ozone Manager is currently the Ratis leader; one 0/1 value per OM, reported by each OM.
+tags: [om, ha, leader, ratis]
+aliases: [OM leader, who is the leader, OM failover, OM HA status, Ratis leader, leader changes, OM leadership, split brain, no leader]
+overview: |
+  OMHAMetrics, registered by the OM HA code, reports ozone_manager_ha_leader_state as 1 when this OM is the Ratis leader (LEADER_AND_READY or LEADER_AND_NOT_READY) and 0 otherwise. It is computed at scrape time. The label nodeid holds the OM node id.
+use_for:
+  - Which OM is the leader now
+  - Alert when the number of leaders is not exactly 1
+  - Leader changes over time (failover history)
+not: []
+prefer:
+  - "For Ratis election counts and leader details of the OM ring use ratis_server and ratis_leader."
+never_update: []
+examples:
+  - { title: "OM leader (1 = leader)", expr: "max by (nodeid) (omha_metrics_ozone_manager_ha_leader_state)", unit: short }
+  - { title: "Number of OM leaders (should be 1)", expr: "sum(omha_metrics_ozone_manager_ha_leader_state)", unit: short }
+see_also: [ratis_server, ratis_leader, scmha_metrics]

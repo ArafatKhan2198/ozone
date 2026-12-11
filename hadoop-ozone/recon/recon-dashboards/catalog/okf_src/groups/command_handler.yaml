@@ -1,0 +1,24 @@
+title: DataNode SCM command handlers
+description: Per command type counts, queue depth, thread pool use and run time of the handlers that run SCM commands on a DataNode (close container, delete block, replicate and others).
+tags: [datanode, scm, commands, queue]
+aliases: [SCM commands, closeContainerCommand, replicateContainerCommand, command backlog, handler threads, datanode commands, command latency]
+overview: |
+  CommandHandlerMetrics on the DataNode has one series per command type (tag command, for example closeContainerCommand). command_received_count is counted in the CommandDispatcher before the handler runs and invocation_count inside the handler, so the gap is commands still queued or dropped. The two counts are cumulative values exposed as gauges, so use increase() on them. avg_run_time_ms and total_run_time_ms are taken from the last published interval of the handler's latency stat. The thread pool metrics are only emitted for handlers that have a thread pool.
+use_for:
+  - SCM commands received and handled per DataNode and command type
+  - Backlog of a command handler (queued tasks)
+  - Handler thread pool saturation
+  - Handler run time per command type
+not:
+  - { term: "rate() on invocation_count or command_received_count", why: "they are exposed as gauges", instead: "increase() or delta() over a range" }
+  - { term: "total_run_time_ms as a lifetime total", why: "it is the total of the last published interval despite the name", instead: "treat it as an interval figure and do not rate() it" }
+  - { term: "avg_run_time_ms of 0 as a fast handler", why: "it is 0 or stale when the last interval had no samples, and handlers that do not track latency report 0", instead: "check invocation_count increase first" }
+prefer:
+  - "For SCM-side command and replication state use replication_manager or scm_datanode; this group is measured on the DataNode."
+never_update: []
+examples:
+  - { title: "Commands handled per hour by type", expr: "sum by (command) (increase(command_handler_metrics_invocation_count[1h]))", unit: short }
+  - { title: "Commands received but not handled in the last hour", expr: "sum by (instance, command) (increase(command_handler_metrics_command_received_count[1h]) - increase(command_handler_metrics_invocation_count[1h]))", unit: short }
+  - { title: "Queued tasks per command", expr: "max by (instance, command) (command_handler_metrics_queue_waiting_task_count)", unit: short }
+  - { title: "Handler thread pool use", expr: "max by (instance, command) (command_handler_metrics_thread_pool_active_pool_size) / max by (instance, command) (command_handler_metrics_thread_pool_max_pool_size)", unit: percentunit }
+see_also: [replication_supervisor, scm_datanode, hdds_dispatcher]

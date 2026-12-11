@@ -1,0 +1,39 @@
+title: DataNode command and report queues
+description: Backlog gauges on each DataNode for SCM commands waiting or running (per command type) and for container actions, incremental reports and pipeline actions waiting to be sent to SCM and Recon.
+tags: [datanode, queue, backlog, commands, heartbeat]
+aliases: [command queue, SCM command backlog, delete blocks queue, heartbeat report queue, StateContext queue, command dispatcher queue, container action queue, incremental report queue, pending SCM commands, datanode backlog]
+overview: |
+  DatanodeQueueMetrics (container-service, StateContext and CommandDispatcher) exports queue sizes on every DataNode as gauges. state_context_command_queue_<type>_size counts SCM commands received but not yet handed to the dispatcher. command_dispatcher_command_queue_<type>_size counts commands inside the handler (queued, and for some types running); each type counts its own way, see the meaning in the table. container_action_queue_<endpoint>_size, incremental_report_queue_<endpoint>_size and pipeline_action_queue_<endpoint>_size count container actions, incremental reports and pipeline actions waiting for the next heartbeat to one endpoint, where the endpoint part is the SCM or Recon host name (for example scm1, recon). All values are point-in-time gauges.
+use_for:
+  - Are SCM commands piling up on a DataNode, and which command type
+  - Is a DataNode failing to send reports to SCM or Recon
+  - Delete blocks, replicate container and close container backlog per DataNode
+  - Compare waiting-for-dispatch against waiting-in-handler
+not:
+  - { term: "chart the dispatcher gauges of finalize_new_datanode_version, finalize_new_layout_version, refresh_volume_usage_info, reregister, set_node_operational_state or unknown_scm_command", why: "the handler reports a constant 0", instead: "the state_context queue of the same command type" }
+  - { term: "read delete_blocks queue size as number of blocks", why: "it counts command batches, one entry per SCM command", instead: "block_deleting for blocks processed" }
+  - { term: "rate() on any key of this group", why: "all are gauges", instead: "plot as is, max by (instance)" }
+prefer:
+  - "For handler thread pool size, handler run time and invocation counts use command_handler."
+  - "For replication task queues on the DataNode use replication_supervisor; the replicate and reconstruct sizes here are the same tasks counted per command type."
+never_update:
+  - datanode_queue_metrics_command_dispatcher_command_queue_finalize_new_datanode_version_command_size
+  - datanode_queue_metrics_command_dispatcher_command_queue_finalize_new_layout_version_command_size
+  - datanode_queue_metrics_command_dispatcher_command_queue_refresh_volume_usage_info_size
+  - datanode_queue_metrics_command_dispatcher_command_queue_reregister_command_size
+  - datanode_queue_metrics_command_dispatcher_command_queue_set_node_operational_state_command_size
+  - datanode_queue_metrics_command_dispatcher_command_queue_unknown_scm_command_size
+examples:
+  - title: "Delete blocks command batches waiting in the handler, per DataNode"
+    expr: "max by (instance) (datanode_queue_metrics_command_dispatcher_command_queue_delete_blocks_command_size)"
+    unit: short
+  - title: "Close container commands waiting for dispatch, per DataNode"
+    expr: "max by (instance) (datanode_queue_metrics_state_context_command_queue_close_container_command_size)"
+    unit: short
+  - title: "Container actions waiting to be sent to Recon, per DataNode"
+    expr: "max by (instance) (datanode_queue_metrics_container_action_queue_recon_size)"
+    unit: short
+  - title: "Replicate container tasks queued per DataNode"
+    expr: "max by (instance) (datanode_queue_metrics_command_dispatcher_command_queue_replicate_container_command_size)"
+    unit: short
+see_also: [command_handler, replication_supervisor, block_deleting, scm_datanode]

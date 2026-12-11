@@ -1,0 +1,34 @@
+title: Recon OM sync
+description: How Recon pulls the OM database, by delta updates and by full snapshot download, with counts, latency, bytes and failures; reported by Recon.
+tags: [recon, om-sync, snapshot, delta, latency]
+aliases: [Recon sync, OM DB sync, delta updates, getDBUpdates, full snapshot, OM DB snapshot download, Recon out of sync, Recon lag, delta fetch, delta apply, Recon OM DB]
+overview: |
+  ReconSyncMetrics is updated by OzoneManagerServiceProviderImpl in Recon. Each sync cycle fetches delta updates from OM with the getDBUpdates RPC (delta_fetch_*), applies them to the Recon OM DB (delta_apply_*), and falls back to a full OM DB snapshot download (full_db_*, snapshot_*) when the delta cannot be used. Fetch outcomes are split into success (valid result with sequence number) and failures (null result or sequence -1); an RPC that throws is in neither. Byte totals (delta_data_fetch_size, snapshot_size_bytes) are running totals, not per-fetch sizes. Recon is a single instance.
+use_for:
+  - Delta fetch and apply rate and latency
+  - Delta fetch failure ratio
+  - How often Recon falls back to a full OM DB snapshot
+  - Bytes pulled from OM per second
+  - Snapshot download failures
+not:
+  - { term: "delta_data_fetch_size or snapshot_size_bytes as the size of the last fetch", why: "both are running totals", instead: "rate() or increase() over the window" }
+  - { term: "delta_fetch_failures as all failed fetches", why: "an RPC that throws is not counted", instead: "also watch the Recon log and delta_fetch_success going flat" }
+  - { term: "rate() on delta_apply_duration avg_time", why: "avg_time is a gauge of the last interval", instead: "plot as is; rate() only the num_ops" }
+prefer:
+  - "For what Recon tasks do after the data is applied use recon_task."
+  - "For OM snapshot data served to Recon on the OM side use db_checkpoint."
+never_update: []
+examples:
+  - title: "Delta fetches per second, success vs failure"
+    expr: 'label_replace(sum(rate(recon_sync_metrics_delta_fetch_success[5m])), "result", "success", "", "") or label_replace(sum(rate(recon_sync_metrics_delta_fetch_failures[5m])), "result", "failure", "", "")'
+    unit: ops
+  - title: "Delta fetch latency"
+    expr: "max(recon_sync_metrics_delta_fetch_duration_avg_time)"
+    unit: ms
+  - title: "Bytes fetched from OM per second"
+    expr: "sum(rate(recon_sync_metrics_delta_data_fetch_size[5m]))"
+    unit: Bps
+  - title: "Full OM DB snapshot fetches in the selected range"
+    expr: "sum(increase(recon_sync_metrics_full_db_fetch_requests[$__range]))"
+    unit: short
+see_also: [recon_task, db_checkpoint]

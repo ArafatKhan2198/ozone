@@ -1,0 +1,31 @@
+title: SCM datanode states and capacity
+description: Datanode counts by operational state and health, cluster capacity totals and heartbeat or report processing counters, reported by SCM (and Recon) from its node manager.
+tags: [scm, datanode, node, capacity, decommission]
+aliases: [healthy nodes, dead nodes, stale nodes, decommissioning nodes, nodes in maintenance, in service, cluster capacity, heartbeats processed, node report, non-writable nodes, failed volumes, node manager]
+overview: |
+  SCMNodeMetrics (registered by SCMNodeManager) publishes one gauge per operational-state x health combination
+  (for example in_service_healthy_nodes, decommissioning_stale_nodes), recomputed from all known datanodes at each metrics
+  snapshot. The same class sums storage reports into capacity, used and remaining gauges for DISK and SSD, split into
+  in-service, decommissioned and maintenance nodes, and reports raw filesystem and total Ozone capacity. Counters count
+  heartbeats, node reports and command queue reports handled, and the pending container allocation bookkeeping. Every SCM
+  and Recon report the same node values.
+use_for:
+  - Datanodes by state (healthy, stale, dead) and by operational state (in service, decommissioning, maintenance)
+  - Cluster capacity, used and remaining space
+  - Datanodes that cannot take writes, and datanodes with failed volumes
+  - Heartbeat and report processing rate and failures
+  - Container allocations pending on datanodes
+not:
+  - { term: "sum the node gauges across scm1, scm2, scm3 or Recon", why: "every SCM and Recon report the same cluster view, so a sum multiplies it", instead: "max, or filter one instance or component=\"scm\"" }
+  - { term: "disk_capacity as the capacity of all nodes", why: "dead in-service nodes are skipped, while decommissioned and maintenance gauges include dead nodes", instead: "total_ozone_capacity (all storage types, dead decommission and maintenance nodes included), or add the DISK gauges of the in-service, decommissioned and maintenance states" }
+  - { term: "total_filesystem_* values of -1 as real values", why: "-1 means filesystem stats are missing from the reports (for example during a rolling upgrade)", instead: "filter them out with > 0" }
+prefer:
+  - "For container counts by state use scm_container; for pipelines use scm_pipeline."
+  - "For capacity of one datanode volume use datanode_storage or volume_info; this group is the cluster total seen by SCM."
+never_update: []
+examples:
+  - { title: "Datanodes in service by health", expr: "max by (__name__) ({__name__=~\"scm_node_manager_in_service_(healthy|stale|dead)_nodes\", component=\"scm\"})", unit: short }
+  - { title: "Cluster Ozone used fraction of capacity", expr: "max(scm_node_manager_total_ozone_used) / max(scm_node_manager_total_ozone_capacity)", unit: percentunit }
+  - { title: "Heartbeats processed per second", expr: "sum(rate(scm_node_manager_num_hb_processed{component=\"scm\"}[1m]))", unit: ops }
+  - { title: "Non-writable datanodes", expr: "max(scm_node_manager_non_writable_nodes)", unit: short }
+see_also: [scm_container, scm_pipeline, scm_datanode, safe_mode, node_decommission]

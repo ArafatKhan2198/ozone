@@ -1,0 +1,22 @@
+title: SCM HA leader state
+description: Single gauge per SCM saying whether it is the Ratis leader (1) or a follower (0), used to spot SCM failover; reported by every SCM.
+tags: [scm, ha, ratis, leader, failover]
+aliases: [SCM leader, SCM failover, leader election, is leader, SCM HA, follower, leader changes, who is the leader]
+overview: |
+  SCMHAMetrics reports scmha_leader_state, evaluated at each read from scmContext.isLeader() and tagged with the SCM node ID
+  in the nodeid label. The sum across SCMs should be 1 in a healthy HA cluster. Use it to find which SCM runs the leader-only
+  services (replication manager, block deleting service) and to mark failovers.
+use_for:
+  - Which SCM is the leader
+  - Failover detection with changes()
+  - Checking that exactly one leader exists
+not:
+  - { term: "sum(changes(scmha_metrics_scmha_leader_state))", why: "one failover flips two SCMs (old leader 1 to 0, new leader 0 to 1), so the sum counts it twice", instead: "max(changes(...))" }
+prefer:
+  - "For OM leader state use omha_metrics; for Ratis election counts use ratis_leader. This page is SCM only."
+never_update: []
+examples:
+  - { title: "SCM leader state", expr: "max by (instance) (scmha_metrics_scmha_leader_state)", unit: short }
+  - { title: "Number of SCM leaders", expr: "sum(scmha_metrics_scmha_leader_state)", unit: short }
+  - { title: "Leader changes in the last hour", expr: "max(changes(scmha_metrics_scmha_leader_state[1h]))", unit: short }
+see_also: [scm_performance, scm_node, safe_mode]

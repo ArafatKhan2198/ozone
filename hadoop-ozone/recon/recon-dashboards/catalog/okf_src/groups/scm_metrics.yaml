@@ -1,0 +1,33 @@
+title: SCM container report stats (unused)
+description: Legacy SCMMetrics container report size, read and write byte and count series on SCM; none of them is updated, so it is only here to explain why they stay 0.
+tags: [scm, container, report, legacy, unused]
+aliases: [container report size, container report used, last container report, report read bytes, report write bytes, SCMMetrics, report key count, container stat]
+overview: |
+  SCMMetrics defines running totals and last-report values for container report size, used bytes, key count and read and
+  write bytes and counts, with incrContainerStat, decrContainerStat and setLastContainerStat. Nothing in the SCM main code
+  calls these methods, so every series in this group stays at 0. Container report volume is measured by the
+  scm_container_manager_metrics_* series instead.
+use_for:
+  - Explaining why the scm_metrics series are flat at 0
+not:
+  - { term: "chart any scm_metrics series", why: "no code updates them, they are always 0", instead: "scm_container_manager_metrics_num_container_reports_processed_successful and the report failure counters in scm_container" }
+prefer:
+  - "For container report processing and container counts use scm_container."
+  - "For datanode capacity and usage use scm_node."
+never_update:
+  - scm_metrics_container_report_key_count
+  - scm_metrics_container_report_read_bytes
+  - scm_metrics_container_report_read_count
+  - scm_metrics_container_report_size
+  - scm_metrics_container_report_used
+  - scm_metrics_container_report_write_bytes
+  - scm_metrics_container_report_write_count
+  - scm_metrics_last_container_report_key_count
+  - scm_metrics_last_container_report_read_bytes
+  - scm_metrics_last_container_report_read_count
+  - scm_metrics_last_container_report_size
+  - scm_metrics_last_container_report_used
+  - scm_metrics_last_container_report_write_bytes
+  - scm_metrics_last_container_report_write_count
+examples: []
+see_also: [scm_container, scm_node]

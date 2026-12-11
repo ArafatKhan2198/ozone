@@ -1,0 +1,21 @@
+title: DataNode request dispatcher
+description: Request rate, in-flight requests and mean latency per command type processed by the DataNode HddsDispatcher.
+tags: [datanode, dispatcher, latency, requests]
+aliases: [dispatcher latency, in-flight requests, request concurrency, ReadChunk latency, WriteChunk latency, DataNode request rate, command type latency, HddsDispatcher, datanode load]
+overview: |
+  HddsDispatcher, the entry point for all container commands on a DataNode, updates these metrics around each request. hdds_dispatcher_counter and hdds_dispatcher_time are per command type (tag type, for example ReadChunk, WriteChunk); the time is a cumulative sum of durations in milliseconds, so latency is time divided by count. hdds_dispatcher_concurrency has no type tag and is the number of requests being processed now. No percentile or avg_time gauge exists in this group.
+use_for:
+  - Requests per second by command type per DataNode
+  - Mean latency by command type per DataNode
+  - In-flight requests per DataNode
+not:
+  - { term: "plot hdds_dispatcher_time raw", why: "it is a cumulative sum of milliseconds, not a latency", instead: "rate(time) / rate(counter) by type" }
+  - { term: "rate() on hdds_dispatcher_concurrency", why: "Prometheus types it as counter but the value goes up and down", instead: "plot it as a gauge" }
+prefer:
+  - "For per-operation byte counts, latency stats and short-circuit reads use storage_container; for the disk-level view use volume_io."
+never_update: []
+examples:
+  - { title: "Requests per second by command type", expr: "sum by (type) (rate(hdds_dispatcher_counter[1m]))", unit: ops }
+  - { title: "Mean latency by command type", expr: "sum by (type) (rate(hdds_dispatcher_time[5m])) / sum by (type) (rate(hdds_dispatcher_counter[5m]))", unit: ms }
+  - { title: "In-flight requests per DataNode", expr: "max by (instance) (hdds_dispatcher_concurrency)", unit: short }
+see_also: [storage_container, xceiver_server, csm_metrics, volume_io]

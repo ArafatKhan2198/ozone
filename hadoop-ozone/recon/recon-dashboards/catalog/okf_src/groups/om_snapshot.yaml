@@ -1,0 +1,25 @@
+title: OM snapshot disk and defrag
+description: On-disk size and file counts of OM snapshot directories, plus snapshot defragmentation, purge and move-table-keys counters, reported by each OM.
+tags: [om, snapshot, defrag, disk, sst]
+aliases: [snapshot disk usage, db.snapshots size, snapshot defragmentation, defrag failures, snapshot purge, SST file count, snapshot backup dir, snapshot diff SST, snapshot count on disk, SnapshotMoveTableKeys, snapshot set property]
+overview: |
+  om_snapshot_directory_metrics_* come from OMSnapshotDirectoryMetrics, refreshed periodically by OMPeriodicMetrics on each OM: size and file counts of the db.snapshots directory and of the SST backup directory used by snapshot diff. If an update fails the gauges are reset to 0 and last_update_time keeps its old value. om_snapshot_internal_metrics_* come from OMSnapshotInternalMetrics: counters of SnapshotDefragService runs (full for the first snapshot in a chain, incremental otherwise), snapshot purge, set-property and move-table-keys requests. Purge, set-property and move-table-keys are replicated through Ratis, so every OM counts them; defrag counters are per OM.
+use_for:
+  - Disk space used by snapshots per OM
+  - Snapshot defragmentation progress, skips and failures
+  - Snapshot purge and move-table-keys activity and failures
+  - Freshness of the snapshot directory gauges
+not:
+  - { term: "sum() of purge, set-property and move-table-keys counters across OMs", why: "they are applied through Ratis and counted on every OM", instead: "max across OMs, or one OM" }
+  - { term: "snapshot directory gauges equal to 0 as no snapshots", why: "a failed refresh or missing directory also resets them to 0", instead: "check om_snapshot_directory_metrics_last_update_time" }
+  - { term: "num_snapshot_purges as number of purged snapshots", why: "one request can purge several snapshots", instead: "read it as a request count" }
+  - { term: "num_snapshot_defrag_fails as full plus inc failures", why: "it also counts other IOExceptions in the same defrag", instead: "compare with num_snapshot_defrag only for a failure ratio" }
+prefer:
+  - "For snapshot create, delete and diff operation counters use om_metrics; this group covers disk usage and background defrag."
+never_update: []
+examples:
+  - { title: "Snapshot directory size per OM", expr: "max by (instance) (om_snapshot_directory_metrics_db_snapshots_dir_size)", unit: bytes }
+  - { title: "Snapshots on disk per OM", expr: "max by (instance) (om_snapshot_directory_metrics_num_snapshots)", unit: short }
+  - { title: "Snapshots defragmented per hour per OM", expr: "sum by (instance) (increase(om_snapshot_internal_metrics_num_snapshot_defrag[1h]))", unit: short }
+  - { title: "Age of snapshot directory metrics", expr: "time() - max by (instance) (om_snapshot_directory_metrics_last_update_time) / 1000", unit: s }
+see_also: [om_metrics, om_performance, db_checkpoint, deleting_service]

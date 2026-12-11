@@ -1,0 +1,29 @@
+title: Replication Manager health
+description: Container health counts, replication work queues, in-flight copies and replication commands of the SCM Replication Manager, for Ratis and EC containers. Reported by SCM, meaningful on the leader.
+tags: [scm, replication, container-health, ec, leader]
+aliases: [under-replicated, over-replicated, missing containers, mis-replicated, quasi-closed stuck, replication queue, in-flight replication, replication commands, EC reconstruction, unhealthy containers, replication manager, RM]
+overview: |
+  ReplicationManagerMetrics is updated by ReplicationManager and its handlers on the SCM leader. Each Replication Manager run builds a container report; the container state gauges (open, closed, quasi_closed, ...) and the health labels (under_replicated, missing, mis_replicated, ...) are read from that report when metrics are snapshotted, so they are only as fresh as the last run. Queue sizes and in-flight gauges are read live from the queues and ContainerReplicaPendingOps. The *_total counters count commands sent, replicas created or deleted, timeouts, deferrals and partial-fix events, with separate counters for EC. Replication Manager runs on the leader only (from code reading, not tested live). Recon also exports these names, but ReconReplicationManager overrides processAll() and never stores its report in the parent, so the container state and health gauges stay 0 on Recon.
+use_for:
+  - How many containers are under-replicated, over-replicated, missing or mis-replicated
+  - Replication backlog: queue sizes and in-flight copies and deletes
+  - Replication and delete commands sent per second, Ratis versus EC
+  - Replica create or delete timeouts and deferred commands (datanodes too busy)
+  - EC reconstruction in flight versus the global limit
+  - Container counts by lifecycle state (open, closing, closed, quasi-closed, deleting)
+not:
+  - { term: "sum the health labels (under_replicated + missing + ...) as a total of bad containers", why: "labels can overlap, a container may carry several", instead: "chart each label as its own line" }
+  - { term: "sum across SCMs", why: "only the leader runs Replication Manager; a former leader keeps its last report and a follower that never led reports 0", instead: "use the leader SCM series; max across SCMs is fine for counters and queue sizes, but for state and health gauges a stale former-leader value can win" }
+  - { term: "unhealthy_containers as the count of all unhealthy containers", why: "it counts only containers whose UNHEALTHY replicas are needed to reach the replica count", instead: "under_replicated_containers, missing_containers and the other labels" }
+prefer:
+  - "For SCM container counts and report processing outside Replication Manager runs use scm_container; for Recon's own container health task use container_health."
+  - "For the datanode side of replication commands (queue, running tasks) use replication_supervisor."
+  - "For EC reconstruction work on the datanode use ec_reconstruction."
+never_update:
+  - replication_manager_metrics_healthy_containers
+examples:
+  - { title: "Under-replicated containers (use max across SCMs)", expr: "max(replication_manager_metrics_under_replicated_containers)", unit: short }
+  - { title: "Missing containers (use max across SCMs)", expr: "max(replication_manager_metrics_missing_containers)", unit: short }
+  - { title: "Replication commands sent per second, Ratis (use max across SCMs)", expr: "max(rate(replication_manager_metrics_replication_cmds_sent_total[5m]))", unit: ops }
+  - { title: "In-flight EC reconstruction vs global limit, 0 = unlimited (use max across SCMs)", expr: 'max by (__name__) ({__name__=~"replication_manager_metrics_(inflight_ec_reconstruction|ec_reconstruction_global_limit)"})', unit: short }
+see_also: [container_health, replication_supervisor, ec_reconstruction, node_decommission, scm_container]

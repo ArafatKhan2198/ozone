@@ -1,0 +1,135 @@
+# Frozen 2026-12-10 before the group notes and topics were written (B-D8). Do not edit to make a test pass.
+# expect: pages that are a correct answer (any one in the top 3 counts as a hit; the first is the best page).
+# metrics: catalog keys a correct dashboard would use (only for T2).
+- id: q01
+  question: "DataNode read path: short-circuit vs gRPC, throughput and latency"
+  expect: [topics/datanode-read-path.md, metrics/storage_container.md]
+  metrics: [storage_container_metrics_num_local_get_block, storage_container_metrics_num_get_block]
+- id: q02
+  question: "DataNode overview: containers, volumes, disk usage and I/O on each DataNode"
+  expect: [topics/datanode-volumes-disks.md, metrics/volume_info.md, metrics/storage_container.md]
+- id: q03
+  question: "OM RPC overview: request rate, queue time and processing time of the Ozone Manager"
+  expect: [topics/rpc-server-clients.md, metrics/rpc.md]
+- id: q04
+  question: "S3 Gateway requests: rate, errors and latency per S3 operation"
+  expect: [topics/s3-gateway-requests.md, metrics/s3_gateway.md]
+  metrics: [s3_gateway_metrics_create_key_success, s3_gateway_metrics_create_key_failure]
+- id: q05
+  question: "SCM safemode: which rules are not yet satisfied and how many datanodes registered"
+  expect: [topics/scm-safe-mode.md, metrics/safe_mode.md]
+- id: q06
+  question: "Is the SCM stuck in safe mode after a restart?"
+  expect: [topics/scm-safe-mode.md, metrics/safe_mode.md]
+  held_out: true
+- id: q07
+  question: "Why are S3 PUT requests failing?"
+  expect: [topics/s3-gateway-requests.md, metrics/s3_gateway.md]
+- id: q08
+  question: "RocksDB write stalls and compaction backlog on the Ozone Manager"
+  expect: [topics/rocksdb-health.md, metrics/rocksdb/compaction-stalls.md, metrics/rocksdb/index.md]
+- id: q09
+  question: "Ratis log append latency on DataNodes"
+  expect: [topics/datanode-ratis-pipelines.md, topics/ratis-consensus.md, metrics/ratis_log.md]
+- id: q10
+  question: "Replication Manager backlog: under-replicated and over-replicated containers"
+  expect: [topics/scm-containers-replication-manager.md, metrics/replication_manager.md]
+- id: q11
+  question: "GC pauses and heap usage on the SCM"
+  expect: [topics/jvm-gc.md, metrics/jvm_metrics.md]
+  held_out: true
+- id: q12
+  question: "Container Balancer progress: how many bytes moved and which iteration is running"
+  expect: [topics/scm-container-balancer.md, metrics/container_balancer.md]
+- id: q13
+  question: "Datanode decommission and maintenance: how many nodes are being decommissioned and how many containers are left"
+  expect: [topics/scm-node-health-decommission.md, metrics/node_decommission.md]
+- id: q14
+  question: "Disk balancer on DataNodes: bytes moved between volumes"
+  expect: [topics/datanode-volumes-disks.md, metrics/disk_balancer.md]
+- id: q15
+  question: "OM snapshot creation, diff and deletion"
+  expect: [topics/om-snapshots.md, metrics/om_snapshot.md]
+  held_out: true
+- id: q16
+  question: "CreateKey metrics: rate and latency of key creation in the Ozone Manager"
+  expect: [topics/om-request-rates-latency.md, metrics/om_metrics.md, metrics/om_performance.md]
+- id: q17
+  question: "ListKey and ReadKey (key lookup) latency in the Ozone Manager"
+  expect: [topics/om-request-rates-latency.md, metrics/om_performance.md, metrics/om_metrics.md]
+- id: q18
+  question: "DeleteKey progress: how fast does the OM purge deleted keys and directories"
+  expect: [topics/om-key-deletion-lifecycle.md, metrics/deleting_service.md]
+- id: q19
+  question: "OM HA: which OM is the leader and how far behind are the followers (committed index)"
+  expect: [topics/om-ha-ratis.md, metrics/omha_metrics.md, metrics/ratis_server.md]
+  held_out: true
+- id: q20
+  question: "Block deletion on DataNodes: pending delete transactions and blocks deleted"
+  expect: [topics/datanode-block-deletion.md, metrics/block_deleting.md]
+- id: q21
+  question: "Pipelines: how many are open, allocated or closed in SCM"
+  expect: [topics/scm-pipelines.md, metrics/scm_pipeline.md]
+- id: q22
+  question: "How many datanodes are healthy, stale or dead?"
+  expect: [topics/scm-node-health-decommission.md, metrics/scm_node.md]
+  held_out: true
+- id: q23
+  question: "Recon task runtime and sync lag with OM"
+  expect: [topics/recon-tasks-sync.md, metrics/recon_task.md, metrics/recon_sync.md]
+- id: q24
+  question: "Event queue backlog in SCM: events queued but not processed"
+  expect: [topics/event-queues.md, metrics/event_queue.md]
+- id: q25
+  question: "Memory and thread usage of the Ozone Manager JVM"
+  expect: [topics/jvm-gc.md, metrics/jvm_metrics.md]
+- id: q26
+  question: "Write path on DataNodes: WriteChunk and PutBlock throughput and latency"
+  expect: [topics/datanode-write-path.md, metrics/storage_container.md, metrics/csm_metrics.md]
+- id: q27
+  question: "Container replication and EC reconstruction work on DataNodes"
+  expect: [topics/datanode-container-replication.md, metrics/replication_supervisor.md, metrics/ec_reconstruction.md]
+  held_out: true
+- id: q28
+  question: "Bad volumes, disk failures and volume scanner results on DataNodes"
+  expect: [topics/datanode-volumes-disks.md, metrics/volume_health.md, metrics/background_volume.md]
+- id: q29
+  question: "OM lock wait time and table cache hit rate"
+  expect: [topics/om-locks-caches.md, metrics/om_lock.md, metrics/table_cache.md]
+- id: q30
+  question: "Key lifecycle expiration service in the Ozone Manager"
+  expect: [topics/om-key-deletion-lifecycle.md, metrics/key_lifecycle.md]
+  held_out: true
+- id: q31
+  question: "Block allocation and block deletion in SCM"
+  expect: [topics/scm-block-allocation-deletion.md, metrics/scm_block.md]
+- id: q32
+  question: "Client-side write latency and hsync latency to DataNodes"
+  expect: [topics/datanode-write-path.md, metrics/container_client.md]
+- id: q33
+  question: "Container state machine applyTransaction latency on DataNodes"
+  expect: [topics/datanode-write-path.md, topics/datanode-ratis-pipelines.md, metrics/csm_metrics.md]
+  held_out: true
+- id: q34
+  question: "Ratis leader election and follower lag in SCM HA"
+  expect: [topics/ratis-consensus.md, metrics/ratis_leader.md, metrics/ratis_server.md]
+- id: q35
+  question: "How many containers are open, closed or quasi-closed in SCM?"
+  expect: [topics/scm-containers-replication-manager.md, metrics/scm_container.md]
+- id: q36
+  question: "gRPC request rate and message sizes between Ozone services"
+  expect: [topics/rpc-server-clients.md, metrics/grpc.md, metrics/ratis_grpc.md]
+  held_out: true
+- id: q37
+  question: "Ozone build version and component version running on each node"
+  expect: [metrics/ozone_build.md, metrics/component_version.md]
+- id: q38
+  question: "DataNode container reports: incremental and full container report handling"
+  expect: [topics/event-queues.md, topics/scm-containers-replication-manager.md, metrics/event_queue.md]
+- id: q39
+  question: "Bucket usage and quota utilization"
+  expect: [metrics/bucket_utilization.md, topics/om-request-rates-latency.md]
+- id: q40
+  question: "Netty and HTTP server threads and connections on the OM web endpoint"
+  expect: [metrics/http_server2.md, metrics/netty_metrics.md]
+  held_out: true

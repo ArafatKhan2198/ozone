@@ -1,0 +1,25 @@
+title: DataNode disk read and write IO
+description: Bytes, operation counts and latency of reads and writes on each DataNode HDDS volume (disk throughput, IOPS, latency percentiles), reported by the DataNode.
+tags: [datanode, volume, disk, io, latency]
+aliases: [disk throughput, disk IOPS, disk latency, read bytes, write bytes, slow disk, volume IO, disk read latency, disk write latency, p99 disk latency]
+overview: |
+  VolumeIOStats keeps one set of series per DataNode HDDS volume (source VolumeIOStats-<volume root path>, split by the storagedirectory label). ChunkUtils updates the write and read byte, op-count and time metrics when chunk data is written or read, and KeyValueHandler adds the readBlock streaming path. Time is in milliseconds. read_latency and write_latency are 60 second quantile gauges (50/75/90/95/99th), and their latency60s_num_ops is a windowed gauge, not a counter. The timed read span of readBlock includes sending data to the client, so it is not pure disk latency.
+use_for:
+  - Read and write throughput per DataNode and per disk
+  - Read and write IOPS per disk
+  - Slow disk detection with p99 latency per volume
+  - Average read or write time weighted by load
+not:
+  - { term: "average or sum the percentile latency gauges across volumes or DataNodes", why: "percentiles cannot be averaged", instead: "chart per volume, or max by (instance, storagedirectory)" }
+  - { term: "rate() on latency60s_num_ops", why: "it is the sample count of the current 60 second window, a gauge", instead: "rate(volume_io_stats_read_op_count[1m]) for operation counts" }
+  - { term: "avg of read_time_avg_time across disks", why: "disks carry different load and avg_time keeps its last value while idle", instead: "weight by rate of read_time_num_ops" }
+prefer:
+  - "For per-command latency and counts (GetBlock, WriteChunk) use storage_container; this group is the disk view."
+  - "For disk space and free-space limits use volume_info."
+never_update: []
+examples:
+  - { title: "Disk read throughput per DataNode", expr: "sum by (instance) (rate(volume_io_stats_read_bytes[1m]))", unit: Bps }
+  - { title: "Disk write throughput per DataNode", expr: "sum by (instance) (rate(volume_io_stats_write_bytes[1m]))", unit: Bps }
+  - { title: "Write p99 latency per volume", expr: "max by (instance, storagedirectory) (volume_io_stats_write_latency60s99th_percentile_latency)", unit: ms }
+  - { title: "Read time average, weighted per DataNode", expr: "sum by (instance) (rate(volume_io_stats_read_time_num_ops[1m]) * volume_io_stats_read_time_avg_time) / sum by (instance) (rate(volume_io_stats_read_time_num_ops[1m]))", unit: ms }
+see_also: [volume_info, storage_container, hdds_dispatcher, volume_health]

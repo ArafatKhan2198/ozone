@@ -1,0 +1,26 @@
+title: "Container balancer progress"
+description: "Progress of the SCM container balancer: iterations, container moves scheduled, completed, failed or timed out, data moved and datanodes still unbalanced. Reported by the SCM leader."
+tags: [scm, balancer, container-moves, leader]
+aliases: [container balancer, rebalance containers, data moved, container moves, unbalanced datanodes, over-utilized, under-utilized, balancer iteration, ozone admin containerbalancer]
+overview: |
+  ContainerBalancerMetrics is updated by ContainerBalancerTask on the SCM that runs the balancer (the leader). Totals (num_iterations, num_container_moves_*, data_size_moved_gb) are counters added to at the end of each iteration. The *_in_latest_iteration and unbalanced values are reset to 0 at the start of each iteration, so although Prometheus types some as counters they behave as gauges. GB values are truncated to whole GB.
+use_for:
+  - Is the balancer running and how many iterations it finished
+  - Container moves completed, failed and timed out over time
+  - Data moved in the latest iteration
+  - How many datanodes are still unbalanced and how much data causes it
+not:
+  - { term: "rate() or increase() on *_in_latest_iteration values", why: "they are reset to 0 every iteration, resets are not restarts", instead: "plot as is" }
+  - { term: "data_size_moved_gb as bytes", why: "the unit is GB, truncated per iteration, so small moves read 0", instead: "data_size_moved_bytes_in_latest_iteration for bytes" }
+  - { term: "sum across SCMs", why: "only the SCM running the balancer has non-zero values", instead: "use max across SCMs" }
+prefer:
+  - "For datanode disk usage and imbalance itself use datanode_storage or scm_node; this group only reports balancer actions."
+  - "For moving containers between disks of one datanode use disk_balancer."
+  - "For the replication commands the moves create use replication_manager."
+never_update: []
+examples:
+  - { title: "Container moves completed per hour (use max across SCMs)", expr: "max(increase(container_balancer_metrics_num_container_moves_completed[1h]))", unit: short }
+  - { title: "Container moves failed and timed out per hour (use max across SCMs)", expr: "max(increase(container_balancer_metrics_num_container_moves_failed[1h])) + max(increase(container_balancer_metrics_num_container_moves_timeout[1h]))", unit: short }
+  - { title: "Data moved in latest iteration (use max across SCMs)", expr: "max(container_balancer_metrics_data_size_moved_bytes_in_latest_iteration)", unit: bytes }
+  - { title: "Datanodes still unbalanced (use max across SCMs)", expr: "max(container_balancer_metrics_num_datanodes_unbalanced)", unit: short }
+see_also: [replication_manager, datanode_storage, scm_node, disk_balancer]

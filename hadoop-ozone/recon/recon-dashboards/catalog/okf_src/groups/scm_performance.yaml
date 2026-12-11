@@ -1,0 +1,27 @@
+title: SCM block allocation and key delete latency
+description: Latency of allocateBlock and deleteKeyBlocks on SCM, with counts of keys and blocks deleted and failed, plus SCM HA transaction buffer flush time.
+tags: [scm, latency, block, allocation, delete]
+aliases: [allocate block latency, allocateBlock, deleteKeyBlocks, delete key latency, block allocation slow, SCM write latency, transaction buffer flush, SCM HA flush, SCMPerformanceMetrics]
+overview: |
+  SCMPerformanceMetrics is updated by the SCM block protocol server (SCMBlockProtocolServer) for each allocateBlock call and
+  each deleteKeyBlocks batch, with separate success and failure latency stats in nanoseconds. The delete key counters add
+  the batch size, not 1, and the block counters sum the blocks in those keys. flush_transaction_buffer_latency_ns times
+  each flush of the SCM HA transaction buffer to the DB and is an extended stat. In HA only the SCM leader serves allocateBlock and
+  deleteKeyBlocks.
+use_for:
+  - Block allocation latency and rate seen by OM
+  - Key delete batch latency and failures
+  - Keys and blocks deleted per second
+  - SCM HA transaction buffer flush time
+not:
+  - { term: "allocate_block_failure_latency_ns as exceptions only", why: "short allocations that return fewer blocks than requested are counted as failures too", instead: "read it as calls that did not fully succeed" }
+  - { term: "avg_time of one SCM as the cluster average", why: "avg_time keeps its last value while idle and follower SCMs serve no calls", instead: "weight by rate(num_ops), or chart the leader" }
+prefer:
+  - "For RPC counts by message type use scm_block; this group is latency and delete totals."
+never_update: []
+examples:
+  - { title: "Successful allocateBlock calls per second", expr: "sum(rate(scm_performance_metrics_allocate_block_success_latency_ns_num_ops[1m]))", unit: ops }
+  - { title: "allocateBlock average latency, weighted", expr: "sum(rate(scm_performance_metrics_allocate_block_success_latency_ns_num_ops[1m]) * scm_performance_metrics_allocate_block_success_latency_ns_avg_time) / sum(rate(scm_performance_metrics_allocate_block_success_latency_ns_num_ops[1m]))", unit: ns }
+  - { title: "Keys deleted per second", expr: "sum(rate(scm_performance_metrics_delete_key_success[1m]))", unit: ops }
+  - { title: "Transaction buffer flush latency per SCM", expr: "max by (instance) (scm_performance_metrics_flush_transaction_buffer_latency_ns_avg_time)", unit: ns }
+see_also: [scm_block, scmha_metrics, scm_container]

@@ -1,0 +1,22 @@
+title: Hadoop metrics system health
+description: Snapshot and sink latency, queue size and dropped publishes of the Hadoop metrics system that feeds Prometheus, reported by every Ozone service.
+tags: [metrics, prometheus, sink, monitoring, all-services]
+aliases: [metrics system, Prometheus sink, dropped metrics, sink queue, metrics publish, missing metrics, scrape delay, metrics sources, metrics snapshot, monitoring health]
+overview: |
+  MetricsSystemImpl from hadoop-common keeps these stats for the metrics pipeline of each JVM; the Prometheus sink adapter adds the sink_prometheus entries. Every Ozone service exports the same names, with component and instance labels. snapshot is the time to collect one source, publish the time to enqueue a snapshot to one sink, and sink_prometheus the delay until the Prometheus sink has handled a snapshot, including queue wait. The num_active_* and num_all_* gauges count sources and sinks.
+use_for:
+  - Detect a slow or overloaded Prometheus sink (queue size, dropped buffers)
+  - Metrics collection time per service
+  - Number of registered metric sources per service
+  - Explaining gaps or stale values in other dashboards
+not:
+  - { term: "num_ops of snapshot or publish as snapshot periods", why: "they count per source or per sink, not per period", instead: "use them only as rates of work, or read avg_time" }
+prefer:
+  - "For JVM health of the same service use jvm_metrics."
+never_update: []
+examples:
+  - { title: "Prometheus sink queue length per instance", expr: 'max by (instance) (metrics_system_sink_prometheus_qsize)', unit: short }
+  - { title: "Dropped Prometheus sink buffers, last hour", expr: 'sum by (component) (increase(metrics_system_sink_prometheus_dropped[1h]))', unit: short }
+  - { title: "Snapshot time per source, per instance", expr: 'max by (instance) (metrics_system_snapshot_avg_time)', unit: ms }
+  - { title: "Registered metric sources per service", expr: 'max by (component) (metrics_system_num_active_sources)', unit: short }
+see_also: [jvm_metrics]

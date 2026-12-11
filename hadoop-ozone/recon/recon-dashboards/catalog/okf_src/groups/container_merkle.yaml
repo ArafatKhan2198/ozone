@@ -1,0 +1,23 @@
+title: Container Merkle tree reconciliation
+description: DataNode metrics for container checksum (Merkle tree) file read, write, merge and peer diff, plus the corrupt, missing and diverged blocks and chunks that reconciliation found.
+tags: [datanode, reconciliation, merkle, checksum, repair]
+aliases: [Merkle tree, container reconciliation, container checksum, checksum file, replica mismatch, replica diff, corrupt chunks, missing blocks, container repair, data scrub repair]
+overview: |
+  ContainerMerkleTreeMetrics is updated by ContainerChecksumTreeManager on every DataNode. The four *_latency_ns stats time reading, writing, merging (create) and diffing the container checksum file, one sample per call and also when the call fails. The merkle_tree_create_latency_ns stat times only the merge of the incoming tree into the on-disk tree inside a write, not hashing of container data. A diff against a peer ends as num_no_repair_container_diff or num_repair_container_diff, or as num_merkle_tree_diff_failure when it throws. The corrupt, missing and diverged-deleted counters are increased only for diffs that ended as repair needed.
+use_for:
+  - Is container reconciliation finding mismatched replicas, and how many chunks or blocks
+  - Share of Merkle tree diffs that needed repair versus clean
+  - Failures reading, writing or diffing container checksum files
+  - Latency of checksum file read and write per DataNode
+not:
+  - { term: "merkle_tree_create_latency_ns as the time to hash container data", why: "it times only the merge of the incoming tree into the on-disk tree", instead: "use it as merge cost per checksum file write" }
+  - { term: "no_repair_container_diff increase as a problem signal", why: "it counts diffs where replicas were already consistent", instead: "alert on num_repair_container_diff and the failure counters" }
+prefer:
+  - "For the on-demand scanner that marks containers unhealthy use on_demand, and for the background data scanner use container_data; this group covers reconciliation of replicas."
+never_update: []
+examples:
+  - { title: "Diffs needing repair per DataNode", expr: "sum by (instance) (increase(container_merkle_tree_metrics_num_repair_container_diff[5m]))", unit: short }
+  - { title: "Missing and corrupt chunks found by reconciliation", expr: "sum(increase(container_merkle_tree_metrics_num_missing_chunks_identified[5m])) + sum(increase(container_merkle_tree_metrics_num_corrupt_chunks_identified[5m]))", unit: short }
+  - { title: "Checksum file write latency per DataNode", expr: "max by (instance) (container_merkle_tree_metrics_merkle_tree_write_latency_ns_avg_time)", unit: ns }
+  - { title: "Merkle tree failures (diff, read, write)", expr: "sum(increase(container_merkle_tree_metrics_num_merkle_tree_diff_failure[5m])) + sum(increase(container_merkle_tree_metrics_num_merkle_tree_read_failure[5m])) + sum(increase(container_merkle_tree_metrics_num_merkle_tree_write_failure[5m]))", unit: short }
+see_also: [on_demand, container_data, replication_supervisor, storage_container]

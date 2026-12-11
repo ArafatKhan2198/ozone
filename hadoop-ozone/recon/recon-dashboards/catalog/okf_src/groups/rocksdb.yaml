@@ -1,0 +1,134 @@
+title: RocksDB metadata store
+description: 'RocksDB statistics and properties per metadata DB (om_db, scm_db, DataNode container DBs, Recon DBs), reported by OM, SCM, DataNode and Recon: stalls, compaction, caches, reads, writes.'
+tags:
+- rocksdb
+- om
+- scm
+- compaction
+- cache
+- latency
+aliases:
+- write stall
+- block cache hit ratio
+- pending compaction
+- compaction backlog
+- memtable
+- SST files
+- WAL sync
+- bloom filter
+- om.db
+- metadata db slow
+- RocksDB statistics
+- LSM tree
+overview: |-
+  Each Ozone RocksDB instance (OM om_db, SCM scm_db, DataNode container DBs, Recon DBs) is wrapped by RocksDBStoreMetrics, which exports the RocksDB Statistics object and DB properties as Hadoop metrics. <db> in the catalog key is the DB name, for example om_db. Tickers are exported as counters (rate them). Each histogram is exported as six gauges (average, median, percentile95, percentile99, standarddeviation, max) read from RocksDB's histogram over the lifetime of the Statistics object, not a recent window. DB properties are read from RocksDB at collection time: they are point-in-time values although exported as counters. For most properties the DB-level value is the sum over column families (not for mem_table_flush_pending, compaction_pending and base_level). The same properties also appear once per column family (table) as rocksdb_<db>_<table>_<property>, 14 properties per table. The per-column-family entries are medium confidence and have not been independently reviewed.
+use_for:
+- Is the OM or SCM metadata store stalling writers (stall_micros, write_stall)
+- Block cache hit ratio and cache memory use
+- Compaction backlog (estimate_pending_compaction_bytes) and flush activity
+- DB read and write latency percentiles (db_get, db_write)
+- Which table (column family) is large or has pending compaction
+not:
+- term: average the percentile gauges across nodes or DBs
+  why: percentiles cannot be averaged
+  instead: chart per instance and DB, or max by (instance)
+- term: rate() on property gauges such as block_cache_usage or compaction_pending
+  why: they are point-in-time values even when Prometheus types them as counter
+  instead: plot as is, max across nodes
+- term: chart sentinel and unconfigured-feature metrics (ticker_enum_max, row_cache, fifo, remote_compact, txn_*)
+  why: they stay 0 in Ozone
+  instead: see never_update
+- term: histogram max or percentile gauges as recent latency
+  why: RocksDB computes them over the lifetime of the Statistics object, not a recent window
+  instead: read the histogram as a lifetime distribution; use rate() of a ticker counter for current activity
+prefer:
+- For OM request latency use om_performance; this group shows only what RocksDB itself measures.
+- For OM snapshot SST pruning see sst_file, for DB checkpoints see db_checkpoint, and for Ozone point-read counters see rdb_metrics.
+never_update:
+- rocksdb_<db>_histogram_enum_max
+- rocksdb_<db>_ticker_enum_max
+- rocksdb_<db>_fifo_change_temperature_compactions
+- rocksdb_<db>_fifo_max_size_compactions
+- rocksdb_<db>_fifo_ttl_compactions
+- rocksdb_<db>_multiget_coroutine_count
+- rocksdb_<db>_persistent_cache_hit
+- rocksdb_<db>_persistent_cache_miss
+- rocksdb_<db>_remote_compact_read_bytes
+- rocksdb_<db>_remote_compact_resumed_bytes
+- rocksdb_<db>_remote_compact_write_bytes
+- rocksdb_<db>_row_cache_hit
+- rocksdb_<db>_row_cache_miss
+- rocksdb_<db>_sim_block_cache_hit
+- rocksdb_<db>_sim_block_cache_miss
+- rocksdb_<db>_sst_user_defined_index_load_fail_count
+- rocksdb_<db>_timestamp_filter_table_checked
+- rocksdb_<db>_timestamp_filter_table_filtered
+- rocksdb_<db>_txn_duplicate_key_overhead
+- rocksdb_<db>_txn_get_try_again
+- rocksdb_<db>_txn_old_commit_map_mutex_overhead
+- rocksdb_<db>_txn_prepare_mutex_overhead
+- rocksdb_<db>_txn_snapshot_mutex_overhead
+examples:
+- title: OM write stall, microseconds stalled per second
+  expr: sum by (instance) (rate(rocksdb_om_db_stall_micros[1m]))
+  unit: us
+- title: OM longest write stall since statistics start, per OM
+  expr: max by (instance) (rocksdb_om_db_write_stall_max)
+  unit: us
+- title: OM block cache hit ratio
+  expr: sum by (instance) (rate(rocksdb_om_db_block_cache_hit[5m])) / (sum by (instance) (rate(rocksdb_om_db_block_cache_hit[5m])) + sum by (instance) (rate(rocksdb_om_db_block_cache_miss[5m])))
+  unit: percentunit
+- title: OM pending compaction bytes
+  expr: rocksdb_om_db_estimate_pending_compaction_bytes
+  unit: bytes
+see_also:
+- rdb_metrics
+- sst_file
+- managed_rocks
+- table_cache
+- db_checkpoint
+pages:
+- name: cf-properties
+  title: Per-column-family properties
+  description: Per-table (column family) RocksDB gauges such as estimated keys, live SST size, memtable size, pending compaction and block cache usage.
+  match: (table|default)_(base_level|block_cache_(capacity|pinned_usage|usage)|compaction_pending|cur_size_(active|all)_mem_tables?|estimate_(num_keys|pending_compaction_bytes|table_readers_mem)|live_sst_files_size|mem_table_flush_pending|num_immutable_mem_table|size_all_mem_tables|num_files_at_level0|size_at_level0)$|^rocksdb_
+- name: errors
+  title: RocksDB errors and corruption
+  description: Background error handler, async read error, corruption, checksum mismatch, file error and merge failure counters, plus two always-0 sentinels (ticker_enum_max, histogram_enum_max).
+  match: error|corruption|no_file_errors|merge_failures|enum_max|load_fail|mismatch
+- name: block-cache
+  title: RocksDB block cache
+  description: Block cache hits, misses, usage and capacity, split by data, index and filter blocks, plus row and secondary caches.
+  match: ^(block_cache|sim_block_cache|persistent_cache|secondary_cache|compressed_secondary_cache|row_cache)
+- name: read-hits-and-filters
+  title: RocksDB read hits, bloom filters, seek filters
+  description: Where reads are served (memtable, level 0, 1, 2+), bloom filter effectiveness and last-level versus other-level read and seek stats.
+  match: ^(memtable_hit|memtable_miss)|bloom|last_level|timestamp_filter|get_hit
+- name: memtable-flush
+  title: RocksDB memtable and flush
+  description: Memtable sizes, immutable memtable count and flush time and bytes for the whole DB.
+  match: mem_table|memtable|flush|write_buffer
+- name: compaction-stalls
+  title: RocksDB compaction and write stalls
+  description: Compaction bytes, time, dropped keys, pending compaction bytes, and write stall time.
+  match: compact|stall|fifo|estimate_pending|num_files_in_single|filter_operation|merge_operation|num_subcompactions
+- name: compression-checksums
+  title: RocksDB compression and checksums
+  description: Block compression and decompression counts, bytes and time, and block checksum computations.
+  match: compress|decompress|checksum
+- name: iterators
+  title: RocksDB iterators and seeks
+  description: Iterators created and deleted, DB seek time, seek, next and prev counts, bytes read through iterators and reseeks.
+  match: ^(iter_|no_iterator|number_iter|number_of_reseeks|number_db_|db_seek)
+- name: write-path-wal
+  title: RocksDB write path and WAL
+  description: Keys and bytes written, DB write time, WAL bytes and syncs, write batching, transactions and sync time.
+  match: wal|^db_write|(?<!backup_)write|number_keys_(written|updated)|(?<!a)sync|^bytes_written|^txn|sst_batch|number_rate_limiter|number_wbwi|last_sequence
+- name: read-path
+  title: RocksDB read path
+  description: Get and MultiGet time, bytes and keys read, file read time, prefetch and readahead, async IO, superversion and table open, file opens.
+  match: ^(no_file_opens|poll_wait|db_get|db_multiget|bytes_per_(read|multiget)|bytes_read|number_keys_read|number_multiget|multiget|num_level_read|read_|file_read|sst_read|prefetch|readahead|async_|get_updates|verify_checksum|table_open|num_index_and_filter|number_direct|number_superversion|db_mutex)
+- name: sst-files-levels
+  title: RocksDB SST files and levels
+  description: Live SST size, files and bytes per level, estimated keys, table reader memory, tiered (hot, warm, cold) file reads, trash-queue file deletion and backup bytes read and written.
+  match: sst|num_files_at_level|size_at_level|estimate_num_keys|estimate_table_readers|^(cold|hot|warm|cool|ice)_file|files_(marked|deleted)|backup|base_level

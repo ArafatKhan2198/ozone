@@ -1,0 +1,27 @@
+title: Hadoop RPC server
+description: Queue, processing time, throughput, connections and auth counters of every Hadoop RPC server port, reported by OM, SCM, DataNode and Recon; chart one service by component label.
+tags: [rpc, latency, queue, om, scm, datanode]
+aliases: [RPC latency, RPC queue, queue time, processing time, call queue length, handler saturation, open connections, authentication failures, slow calls, client backoff, RPC throughput, Hadoop IPC]
+overview: |
+  RpcMetrics from hadoop-common, updated by the IPC Server (Ozone copy in org.apache.hadoop.ipc_.Server) for each RPC port a service opens. Every service that runs a Hadoop RPC server (OM, SCM, DataNode, Recon) exports the same names, so the series carry the labels component, instance, port and servername (for example OzoneManagerService on 9862). Queue time is the wait before a handler picks a call up, processing time is the handler run time, both in ms. Each time stat also has 60s and 300s percentile gauges and a 60s/300s num_ops window sample count. Lock wait time is filled by Ozone Manager only. On a DataNode the only RPC server is the reconfigure protocol (port 19864), so DataNode values there are not data-path traffic. The authentication and authorization counters count connections, not calls.
+use_for:
+  - RPC queue time and processing time of one service, for example OM
+  - Handler saturation: call queue length and client backoff
+  - RPC calls per second per service or per port
+  - Open and dropped RPC connections
+  - Authentication and authorization failures
+  - Inbound and outbound RPC bytes per second
+not:
+  - { term: "sum or avg of the 60s/300s percentile gauges across nodes", why: "percentiles cannot be combined", instead: "chart per instance, or max by (instance)" }
+  - { term: "sum of rpc_* without a component or port filter", why: "OM, SCM, DataNode and Recon all report the same names, and one service has several ports", instead: "filter component=\"om\" and group by instance or port" }
+  - { term: "rpc_rpc_authorization_* as per-call counts", why: "the ACL check runs once per connection", instead: "read them as connections" }
+prefer:
+  - "For per-method RPC counts and latency use rpcdetailed; this group has one total per RPC port."
+  - "For the OM gRPC server (S3 Gateway to OM) use grpc."
+never_update: []
+examples:
+  - { title: "OM RPC queue time (avg of last interval) per OM", expr: 'max by (instance) (rpc_rpc_queue_time_avg_time{component="om"})', unit: ms }
+  - { title: "RPC calls per second by service", expr: 'sum by (component) (rate(rpc_rpc_processing_time_num_ops[1m]))', unit: ops }
+  - { title: "OM RPC processing time, weighted across OMs", expr: 'sum(rate(rpc_rpc_processing_time_num_ops{component="om"}[1m]) * rpc_rpc_processing_time_avg_time{component="om"}) / sum(rate(rpc_rpc_processing_time_num_ops{component="om"}[1m]))', unit: ms }
+  - { title: "RPC call queue length by service", expr: 'max by (component) (rpc_call_queue_length)', unit: short }
+see_also: [rpcdetailed, grpc, jvm_metrics]

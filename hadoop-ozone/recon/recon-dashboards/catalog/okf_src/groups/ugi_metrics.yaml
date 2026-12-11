@@ -1,0 +1,21 @@
+title: Kerberos login and group lookup
+description: Kerberos login success and failure counts, TGT renewal failures and user group lookup latency in each Ozone JVM, reported by every Ozone service.
+tags: [kerberos, security, login, ugi, all-services]
+aliases: [Kerberos login, login failure, TGT renewal, ticket renewal, group lookup, getGroups, UGI, keytab login, secure cluster, renewal failures, Kerberos ticket]
+overview: |
+  UgiMetrics from hadoop-common, updated by UserGroupInformation on login and by Groups on user group lookups. Every Ozone service that logs in with a Kerberos keytab (OM, SCM, DataNode, S3 Gateway, Recon) exports the same names, so use the component label to pick one. Login success and failure are timed stats in ms. renewal_failures counts TGT renewal failures since the last successful login and resets to 0, while renewal_failures_total only grows until restart. On a non-secure cluster the login stats still exist (one successful login at start) and renewal failures stay 0.
+use_for:
+  - Alert on Kerberos login failures per service
+  - Ticket renewal problems on a node
+  - Group lookup latency (for example slow LDAP or group mapping)
+  - Kerberos login rate over time
+not:
+  - { term: "rate() on ugi_metrics_login_success_num_ops as login activity", why: "logins are rare (start-up and relogin), so rate() over short ranges is mostly empty", instead: "increase() over the dashboard range" }
+prefer:
+  - "For RPC authentication failures per connection use rpc (rpc_rpc_authentication_failures)."
+never_update: []
+examples:
+  - { title: "Kerberos login failures per service", expr: 'sum by (component) (increase(ugi_metrics_login_failure_num_ops[1h]))', unit: short }
+  - { title: "TGT renewal failures since start, per node", expr: 'max by (instance) (ugi_metrics_renewal_failures_total)', unit: short }
+  - { title: "Group lookup latency per OM", expr: 'max by (instance) (ugi_metrics_get_groups_avg_time{component="om"})', unit: ms }
+see_also: [rpc, jvm_metrics]

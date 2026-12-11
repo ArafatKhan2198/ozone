@@ -1,0 +1,19 @@
+title: Netty direct memory
+description: Used and maximum off-heap (direct) memory of the shaded Netty allocator used by Ratis and gRPC, reported by every service that loads it.
+tags: [netty, memory, direct-memory, off-heap, ratis]
+aliases: [direct memory, off-heap memory, Netty memory, OutOfDirectMemoryError, direct buffer, Netty allocator, off heap, ratis memory]
+overview: |
+  NettyMetrics reads the shaded Netty PlatformDependent counters of the ratis-thirdparty Netty used by Ratis and gRPC. used_direct_mem is the direct memory currently reserved, max_direct_mem the limit resolved once at startup. Both are gauges in bytes, per instance, with the component label of the reporting service. A value of -1 means the counter is not available.
+use_for:
+  - Direct memory pressure per node
+  - Spotting a direct-memory leak (steady growth of used)
+  - Used versus max direct memory
+not:
+  - { term: "used_direct_mem / max_direct_mem without filtering -1", why: "-1 means unavailable and breaks the ratio", instead: "filter used >= 0 and max > 0 first" }
+prefer:
+  - "For heap and non-heap JVM memory use jvm_metrics."
+never_update: []
+examples:
+  - { title: "Direct memory used per instance", expr: 'max by (instance) (netty_metrics_used_direct_mem)', unit: bytes }
+  - { title: "Direct memory used percent of max", expr: '(netty_metrics_used_direct_mem >= 0) / (netty_metrics_max_direct_mem > 0)', unit: percentunit }
+see_also: [jvm_metrics]

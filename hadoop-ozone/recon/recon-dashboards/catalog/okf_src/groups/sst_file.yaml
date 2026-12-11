@@ -1,0 +1,21 @@
+title: OM snapshot SST pruning
+description: Progress of the OM background job that strips OMKeyInfo values from the backup SST files kept for snapshot diff (compaction DAG). Reported by the OM.
+tags: [om, snapshot, sst, rocksdb, pruning]
+aliases: [SST pruning, sst file pruning, compaction DAG, snapshot diff SST, RocksDBCheckpointDiffer, backup SST, prune queue, compaction log, OMKeyInfo pruning, snapdiff cleanup]
+overview: |
+  The metrics are updated by RocksDBCheckpointDiffer on the OM, which removes the OMKeyInfo values from the backup SST files kept for snapshot diff to save disk space. The metric names contain the DB location of the OM DB (data_metadata_om_db), which is why every name starts with sst_file_pruning_metrics_data_metadata_om_db. It counts batches, pruned and skipped files, failures and the pending queue. compactions_processed is approximate and can be one too high per full batch.
+use_for:
+  - Is snapshot diff SST pruning keeping up (prune queue size)
+  - Files pruned over a time range
+  - Pruning failures
+not:
+  - { term: "files_pruned_last for totals", why: "it holds the count of the most recent batch only", instead: "increase() of files_pruned_total" }
+  - { term: "files_skipped_total as pruned files", why: "it counts files already missing from the backup directory", instead: "files_pruned_total" }
+prefer:
+  - "For snapshot create, diff and delete request counts use om_metrics; for snapshot directory size and SST file counts on disk use om_snapshot. This group is the background cleanup of backup SST files."
+never_update: []
+examples:
+  - { title: "SST files pruned per hour", expr: "sum by (instance) (increase(sst_file_pruning_metrics_data_metadata_om_db_files_pruned_total[1h]))", unit: short }
+  - { title: "Pending prune queue", expr: "max by (instance) (sst_file_pruning_metrics_data_metadata_om_db_prune_queue_size)", unit: short }
+  - { title: "Pruning failures in the last hour", expr: "sum(increase(sst_file_pruning_metrics_data_metadata_om_db_pruning_failures[1h]))", unit: short }
+see_also: [om_snapshot, om_metrics, rocksdb]

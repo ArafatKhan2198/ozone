@@ -1,0 +1,20 @@
+title: DataNode volume scanner iterations
+description: Counts of background volume scanner iterations and volumes scanned on each DataNode, to check that periodic volume health checks run.
+tags: [datanode, scanner, volume, background]
+aliases: [volume scanner, background volume scan, disk scan, volume check, scan iterations, skipped scan, disk health check, StorageVolumeChecker]
+overview: |
+  BackgroundVolumeScannerMetrics is updated by the DataNode background volume scanner. Each iteration adds the number of data and metadata volumes handed to the scanner; iterations skipped because the minimum gap since the last one has not passed are counted separately. It shows whether the scan loop is running, not whether the volumes are healthy. One series per DataNode, no volume label.
+use_for:
+  - Confirm that volume scans run on every DataNode
+  - Detect scans being triggered faster than the configured gap
+  - Number of volumes scanned in the latest iteration
+not:
+  - { term: "treat a rising iteration count as healthy disks", why: "it only counts how often the scanner ran", instead: "volume_health for failed volumes" }
+prefer:
+  - "For scans of container data and metadata use container_data and container_metadata; for the per-volume scan counter of the volume checker use volume_info (num_scans)."
+never_update: []
+examples:
+  - { title: "Scan iterations per hour", expr: "increase(background_volume_scanner_metrics_num_scan_iterations[1h])", unit: short }
+  - { title: "Skipped iterations per hour", expr: "increase(background_volume_scanner_metrics_num_iterations_skipped[1h])", unit: short }
+  - { title: "Volumes scanned in the last iteration", expr: "max by (instance) (background_volume_scanner_metrics_num_volumes_scanned_in_last_iteration)", unit: short }
+see_also: [volume_health, volume_info, container_data, container_metadata]

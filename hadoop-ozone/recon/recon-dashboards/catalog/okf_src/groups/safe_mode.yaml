@@ -1,0 +1,27 @@
+title: SCM safe mode progress
+description: Whether SCM is in safe mode and how far each exit rule has progressed (datanodes, containers, pipelines), reported by SCM; use it to see why SCM is stuck in safe mode.
+tags: [scm, safe-mode, startup, containers, pipelines]
+aliases: [safe mode, SCM stuck in safe mode, safemode exit, safe mode rules, SCM startup, exit safe mode, registered datanodes, healthy pipelines threshold, container replica threshold, SCM restart]
+overview: |
+  SafeModeMetrics, updated by SCMSafeModeManager and its rules (data node, Ratis container, EC container, healthy pipeline
+  and one-replica pipeline rules), publishes scm_in_safe_mode and the exit duration. For each rule a threshold gauge says
+  what is required and a current count says how far SCM got. The current counts of the container, datanode and one-replica
+  pipeline rules only grow during safe mode and restart at 0 when SCM restarts. The healthy pipeline count is a gauge. The
+  exit duration stays 0 until SCM has left safe mode once after its start.
+use_for:
+  - Is SCM in safe mode now, and for how long
+  - Which rule blocks the exit (datanodes, containers, pipelines)
+  - Progress as current count versus threshold
+  - Time spent in safe mode on the last start
+not:
+  - { term: "rate() on the current_*_count series", why: "they are progress values, not event rates", instead: "plot as is next to the threshold gauge" }
+  - { term: "scm_safe_mode_exit_duration_ms before the first exit", why: "it stays 0 until SCM has exited safe mode once after this start", instead: "check scm_in_safe_mode first" }
+prefer:
+  - "For registered datanode states after startup use scm_node; for pipeline lifecycle use scm_pipeline."
+never_update: []
+examples:
+  - { title: "SCM in safe mode", expr: "max by (instance) (safe_mode_metrics_scm_in_safe_mode)", unit: short }
+  - { title: "Registered datanodes so far", expr: "max by (instance) (safe_mode_metrics_current_registered_datanodes_count)", unit: short }
+  - { title: "Healthy pipelines count", expr: "max by (instance) (safe_mode_metrics_current_healthy_pipelines_count)", unit: short }
+  - { title: "Last safe mode exit duration", expr: "max by (instance) (safe_mode_metrics_scm_safe_mode_exit_duration_ms)", unit: ms }
+see_also: [scm_node, scm_pipeline, scm_container]
