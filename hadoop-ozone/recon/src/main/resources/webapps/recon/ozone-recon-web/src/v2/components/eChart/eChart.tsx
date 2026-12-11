@@ -78,10 +78,12 @@ const EChart = ({
       const chart = getInstanceByDom(chartRef.current);
       chart!.setOption(option, settings);
       if (onClick) {
+        chart!.off('click');
         chart!.on('click', onClick);
       }
 
       if (eventHandler) {
+        chart!.off(eventHandler.name);
         chart!.on(eventHandler.name, eventHandler.handler);
       }
     }

@@ -40,6 +40,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.endsWith;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -790,6 +791,9 @@ public class TestEndpoints extends AbstractReconSqlDBTest {
     });
   }
 
+  private static final String RAW_QUERY =
+      "query=sum%20by%20%28instance%29%20%28up%29%20%2B%20sum%28up%29";
+
   @Test
   public void testGetMetricsResponse() throws Exception {
     HttpServletResponse responseMock = mock(HttpServletResponse.class);
@@ -797,7 +801,7 @@ public class TestEndpoints extends AbstractReconSqlDBTest {
     when(responseMock.getOutputStream()).thenReturn(outputStreamMock);
     UriInfo uriInfoMock = mock(UriInfo.class);
     URI uriMock = mock(URI.class);
-    when(uriMock.getQuery()).thenReturn("");
+    when(uriMock.getRawQuery()).thenReturn(RAW_QUERY);
     when(uriInfoMock.getRequestUri()).thenReturn(uriMock);
 
     // Mock makeHttpCall to send a json response
@@ -820,6 +824,9 @@ public class TestEndpoints extends AbstractReconSqlDBTest {
             .getFile())
     );
     verify(outputStreamMock).write(fileBytes, 0, fileBytes.length);
+    // spaces and '+' must reach Prometheus still percent-encoded
+    verify(reconUtilsMock).makeHttpCall(any(URLConnectionFactory.class),
+        endsWith("?" + RAW_QUERY), anyBoolean());
   }
 
   @Test
@@ -829,7 +836,7 @@ public class TestEndpoints extends AbstractReconSqlDBTest {
     when(responseMock.getOutputStream()).thenReturn(outputStreamMock);
     UriInfo uriInfoMock = mock(UriInfo.class);
     URI uriMock = mock(URI.class);
-    when(uriMock.getQuery()).thenReturn("");
+    when(uriMock.getRawQuery()).thenReturn("");
     when(uriInfoMock.getRequestUri()).thenReturn(uriMock);
 
     // 422 has no Response.Status enum constant; the error body must still be proxied back.
@@ -853,7 +860,7 @@ public class TestEndpoints extends AbstractReconSqlDBTest {
     HttpServletResponse responseMock = mock(HttpServletResponse.class);
     UriInfo uriInfoMock = mock(UriInfo.class);
     URI uriMock = mock(URI.class);
-    when(uriMock.getQuery()).thenReturn("");
+    when(uriMock.getRawQuery()).thenReturn("");
     when(uriInfoMock.getRequestUri()).thenReturn(uriMock);
 
     HttpURLConnection urlConnectionMock = mock(HttpURLConnection.class);

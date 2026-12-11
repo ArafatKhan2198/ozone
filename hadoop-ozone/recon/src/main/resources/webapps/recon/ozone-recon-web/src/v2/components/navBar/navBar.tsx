@@ -16,7 +16,7 @@
  * limitations under the License.
  */
 
-import React, {useEffect} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Layout, Menu} from 'antd';
 import {
   BarChartOutlined,
@@ -28,6 +28,7 @@ import {
   FolderOpenOutlined,
   InboxOutlined,
   LayoutOutlined,
+  LineChartOutlined,
   PieChartOutlined,
   ThunderboltOutlined
 } from '@ant-design/icons';
@@ -38,6 +39,7 @@ import logo from '@/logo.png';
 import {showDataFetchError} from '@/utils/common';
 import {useApiData} from '@/v2/hooks/useAPIData.hook';
 import { CHATBOT_ENDPOINTS } from '@/v2/constants/chatbot.constants';
+import { agentHealth } from '@/v2/pages/dashboards/utils/agent';
 
 import './navBar.less';
 
@@ -72,6 +74,11 @@ const NavBar: React.FC<NavBarProps> = ({
       retryAttempts: 0,
     }
   );
+
+  const [dashboardsAgentUp, setDashboardsAgentUp] = useState(false);
+  useEffect(() => {
+    agentHealth().then(setDashboardsAgentUp).catch(() => setDashboardsAgentUp(false));
+  }, []);
 
   const isHeatmapEnabled = disabledFeaturesLoaded && !disabledFeatures.includes('HEATMAP');
   const isChatbotEnabled = chatbotHealthLoaded && chatbotHealth.enabled;
@@ -145,6 +152,13 @@ const NavBar: React.FC<NavBarProps> = ({
       icon={<LayoutOutlined />}>
       <span>Heatmap</span>
       <Link to='/Heatmap' />
+    </Menu.Item>
+  ),(
+    dashboardsAgentUp &&
+    <Menu.Item key='/Dashboards'
+      icon={<LineChartOutlined />}>
+      <span>Dashboards</span>
+      <Link to='/Dashboards' />
     </Menu.Item>
   ),(
     isChatbotEnabled &&

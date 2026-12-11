@@ -69,7 +69,7 @@ public class MetricsProxyEndpoint {
   ) throws Exception {
     if (metricsServiceProvider != null) {
       HttpURLConnection connection = metricsServiceProvider.getMetricsResponse(
-          api, uriInfo.getRequestUri().getQuery());
+          api, uriInfo.getRequestUri().getRawQuery());
       InputStream inputStream;
       if (Response.Status.Family.familyOf(connection.getResponseCode()) == Response.Status.Family.SUCCESSFUL) {
         inputStream = connection.getInputStream();
