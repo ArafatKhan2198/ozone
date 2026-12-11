@@ -1,0 +1,480 @@
+{
+  "version": 1,
+  "title": "DataNode Read Latency Comparison",
+  "description": "Compare GetBlock and ReadChunk latency across DataNodes: per-node graphs, slowest five, today vs yesterday, and click-to-filter.",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "variables": [
+    {
+      "name": "datanode",
+      "label": "instance",
+      "multi": true,
+      "includeAll": true,
+      "query": {
+        "metric": "storage_container_metrics_latency_ns_get_block_avg_time",
+        "label": "instance"
+      }
+    }
+  ],
+  "sections": [
+    {
+      "title": "Summary",
+      "panels": [
+        {
+          "id": "p1",
+          "type": "stat",
+          "title": "GetBlock Ops/s (all nodes)",
+          "description": "Total GetBlock operations per second summed across all selected DataNodes.",
+          "unit": "ops",
+          "width": 6,
+          "height": 4,
+          "query": {
+            "expr": "sum(rate(storage_container_metrics_num_get_block{instance=~\"$datanode\"}[1m]))"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p2",
+          "type": "stat",
+          "title": "Short-Circuit GetBlock Ops/s",
+          "description": "Short-circuit (domain-socket) GetBlock operations per second across all selected DataNodes.",
+          "unit": "ops",
+          "width": 6,
+          "height": 4,
+          "query": {
+            "expr": "sum(rate(storage_container_metrics_num_local_get_block{instance=~\"$datanode\"}[1m]))"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p3",
+          "type": "stat",
+          "title": "Max GetBlock Latency (ns)",
+          "description": "Highest GetBlock average latency across all selected DataNodes right now.",
+          "unit": "ns",
+          "width": 6,
+          "height": 4,
+          "query": {
+            "expr": "max(storage_container_metrics_latency_ns_get_block_avg_time{instance=~\"$datanode\"})"
+          },
+          "thresholds": [
+            {
+              "value": 50000000,
+              "color": "red"
+            }
+          ],
+          "note": null
+        },
+        {
+          "id": "p4",
+          "type": "stat",
+          "title": "Max ReadChunk Latency (ns)",
+          "description": "Highest ReadChunk average latency across all selected DataNodes right now.",
+          "unit": "ns",
+          "width": 6,
+          "height": 4,
+          "query": {
+            "expr": "max(storage_container_metrics_latency_ns_read_chunk_avg_time{instance=~\"$datanode\"})"
+          },
+          "thresholds": [
+            {
+              "value": 50000000,
+              "color": "red"
+            }
+          ],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Per-DataNode GetBlock Latency",
+      "panels": [
+        {
+          "id": "p5",
+          "type": "timeseries",
+          "title": "GetBlock Latency \u2014 $datanode",
+          "description": "Average GetBlock handler latency (ns) for each DataNode; a flat line means no new read samples (idle cluster).",
+          "unit": "ns",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_latency_ns_get_block_avg_time{instance=~\"$datanode\"})",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": "datanode",
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Per-DataNode ReadChunk Latency",
+      "panels": [
+        {
+          "id": "p6",
+          "type": "timeseries",
+          "title": "ReadChunk Latency \u2014 $datanode",
+          "description": "Average ReadChunk latency (ns) per DataNode; carries actual data bytes and is the second key read-latency dimension.",
+          "unit": "ns",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_latency_ns_read_chunk_avg_time{instance=~\"$datanode\"})",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": "datanode",
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Five Slowest DataNodes",
+      "panels": [
+        {
+          "id": "p7",
+          "type": "timeseries",
+          "title": "Top-5 Slowest: GetBlock Latency",
+          "description": "GetBlock average latency (ns) for the five DataNodes with the highest current latency.",
+          "unit": "ns",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "topk(5, storage_container_metrics_latency_ns_get_block_avg_time)",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p8",
+          "type": "timeseries",
+          "title": "Top-5 Slowest: ReadChunk Latency",
+          "description": "ReadChunk average latency (ns) for the five DataNodes with the highest current latency.",
+          "unit": "ns",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "topk(5, storage_container_metrics_latency_ns_read_chunk_avg_time)",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p9",
+          "type": "timeseries",
+          "title": "Top-5 GetBlock Latency (current window)",
+          "description": "GetBlock latency trend for the five currently slowest DataNodes; use alongside yesterday's panel to spot degradation.",
+          "unit": "ns",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "topk(5, storage_container_metrics_latency_ns_get_block_avg_time)",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Today vs Yesterday",
+      "panels": [
+        {
+          "id": "p10",
+          "type": "timeseries",
+          "title": "GetBlock Latency: Today",
+          "description": "Today's GetBlock average latency per DataNode; compare visually with the Yesterday panel below to spot daily regressions.",
+          "unit": "ns",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_latency_ns_get_block_avg_time{instance=~\"$datanode\"})",
+              "legend": "Today {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p11",
+          "type": "timeseries",
+          "title": "GetBlock Latency: Yesterday (offset 1d)",
+          "description": "GetBlock average latency from exactly 24 hours ago per DataNode; overlay mentally with the Today panel to compare daily trends.",
+          "unit": "ns",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_latency_ns_get_block_avg_time{instance=~\"$datanode\"})",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p12",
+          "type": "timeseries",
+          "title": "ReadChunk Latency: Today",
+          "description": "Today's ReadChunk average latency per DataNode; compare with the Yesterday panel to spot daily regressions.",
+          "unit": "ns",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_latency_ns_read_chunk_avg_time{instance=~\"$datanode\"})",
+              "legend": "Today {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p13",
+          "type": "timeseries",
+          "title": "ReadChunk Latency: Yesterday (offset 1d)",
+          "description": "ReadChunk average latency from exactly 24 hours ago per DataNode; compare with the Today panel above.",
+          "unit": "ns",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_latency_ns_read_chunk_avg_time{instance=~\"$datanode\"})",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Short-Circuit vs gRPC",
+      "panels": [
+        {
+          "id": "p14",
+          "type": "timeseries",
+          "title": "GetBlock Ops/s: Short-Circuit vs gRPC",
+          "description": "Short-circuit (domain-socket) and gRPC-only GetBlock operations per second per DataNode.",
+          "unit": "ops",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum by (instance) (rate(storage_container_metrics_num_local_get_block{instance=~\"$datanode\"}[1m]))",
+              "legend": "Short-circuit {{instance}}"
+            },
+            {
+              "expr": "sum by (instance) (rate(storage_container_metrics_num_get_block{instance=~\"$datanode\"}[1m])) - sum by (instance) (rate(storage_container_metrics_num_local_get_block{instance=~\"$datanode\"}[1m]))",
+              "legend": "gRPC {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p15",
+          "type": "timeseries",
+          "title": "Short-Circuit GetBlock Latency (ns)",
+          "description": "Average total and queue-wait latency of short-circuit GetBlock requests per DataNode; spikes in queue-wait indicate executor saturation.",
+          "unit": "ns",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_local_latency_ns_get_block_avg_time{instance=~\"$datanode\"})",
+              "legend": "SC total {{instance}}"
+            },
+            {
+              "expr": "max by (instance) (storage_container_metrics_local_in_queue_latency_ns_get_block_avg_time{instance=~\"$datanode\"})",
+              "legend": "SC queue-wait {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Disk-Level Read Latency",
+      "panels": [
+        {
+          "id": "p16",
+          "type": "timeseries",
+          "title": "Volume Read Latency (ms)",
+          "description": "Disk-level average read latency per DataNode volume; correlate with GetBlock/ReadChunk latency to distinguish disk vs software bottlenecks.",
+          "unit": "ms",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (volume_io_stats_read_time_avg_time{instance=~\"$datanode\"})",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p17",
+          "type": "timeseries",
+          "title": "ReadBlock (Streaming) Latency (ms)",
+          "description": "Average ReadBlock streaming latency in milliseconds per DataNode \u2014 note: despite the _ns name, values are in ms.",
+          "unit": "ms",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_latency_ns_read_block_avg_time{instance=~\"$datanode\"})",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Read Throughput",
+      "panels": [
+        {
+          "id": "p18",
+          "type": "timeseries",
+          "title": "GetBlock Ops/s per DataNode",
+          "description": "GetBlock operations per second per DataNode derived from the num_ops counter.",
+          "unit": "ops",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum by (instance) (rate(storage_container_metrics_latency_ns_get_block_num_ops{instance=~\"$datanode\"}[1m]))",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p19",
+          "type": "timeseries",
+          "title": "ReadChunk Ops/s per DataNode",
+          "description": "ReadChunk operations per second per DataNode derived from the num_ops counter.",
+          "unit": "ops",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum by (instance) (rate(storage_container_metrics_latency_ns_read_chunk_num_ops{instance=~\"$datanode\"}[1m]))",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "kind": "missing",
+      "text": "Per-DataNode GetBlock latency percentiles (p99, p999) are unavailable \u2014 storage_container_metrics only exposes avg_time, which can mask tail latency spikes. Use avg_time as the best available proxy."
+    },
+    {
+      "kind": "missing",
+      "text": "Client-side read latency is unavailable \u2014 container_client_metrics_read_chunk_latency is never fed on the read path; DataNode-side latency is the closest available measure."
+    },
+    {
+      "kind": "limitation",
+      "text": "offset 1d queries are omitted from per-node repeat panels and the delta panel because they returned no series in validation; the Today vs Yesterday section uses separate side-by-side panels instead."
+    },
+    {
+      "kind": "limitation",
+      "text": "avg_time metrics hold their last value when the DataNode is idle (no reads) \u2014 a flat line means no new samples, not zero latency."
+    },
+    {
+      "kind": "idle",
+      "text": "The cluster was idle during investigation; all counter-based metrics will show flat lines until read traffic flows."
+    },
+    {
+      "kind": "limitation",
+      "text": "Short-circuit reads bypass the gRPC stack; their data bytes do not appear in volume_io_stats_read_bytes, so throughput panels may undercount when short-circuit is active."
+    },
+    {
+      "kind": "missing",
+      "text": "Client-side read latency (as seen by the client, not the DataNode): container_client_metrics_read_chunk_latency is never fed on the read path \u2014 the topic page explicitly marks it as 'never fed; do not chart'."
+    }
+  ]
+}

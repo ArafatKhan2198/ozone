@@ -1,0 +1,526 @@
+{
+  "version": 1,
+  "title": "DataNode Read Path: Short-Circuit vs gRPC",
+  "description": "Short-circuit (domain socket) vs gRPC GetBlock split, ReadChunk and ReadBlock throughput/latency, disk-level read IO, and gRPC read executor saturation \u2014 all reported per DataNode.",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "variables": [
+    {
+      "name": "datanode",
+      "label": "instance",
+      "multi": true,
+      "includeAll": true,
+      "query": {
+        "metric": "storage_container_metrics_num_get_block",
+        "label": "instance"
+      }
+    }
+  ],
+  "sections": [
+    {
+      "title": "Overview",
+      "panels": [
+        {
+          "id": "p1",
+          "type": "stat",
+          "title": "Short-Circuit Share of GetBlock",
+          "description": "Fraction of all GetBlock ops served via domain socket over the selected time range.",
+          "unit": "percentunit",
+          "width": 3,
+          "height": 4,
+          "query": {
+            "expr": "sum(increase(storage_container_metrics_num_local_get_block{instance=~\"$datanode\"}[$__range])) / clamp_min(sum(increase(storage_container_metrics_num_get_block{instance=~\"$datanode\"}[$__range])), 1)",
+            "legend": "short-circuit share"
+          },
+          "thresholds": [
+            {
+              "value": 0,
+              "color": "blue"
+            },
+            {
+              "value": 0.5,
+              "color": "green"
+            }
+          ],
+          "note": null
+        },
+        {
+          "id": "p2",
+          "type": "stat",
+          "title": "Total GetBlock Ops (range)",
+          "description": "Total GetBlock operations across all selected DataNodes over the selected time range.",
+          "unit": "short",
+          "width": 3,
+          "height": 4,
+          "query": {
+            "expr": "sum(increase(storage_container_metrics_num_get_block{instance=~\"$datanode\"}[$__range]))",
+            "legend": "total GetBlock"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p3",
+          "type": "stat",
+          "title": "Total ReadChunk Ops (range)",
+          "description": "Total ReadChunk operations across all selected DataNodes over the selected time range.",
+          "unit": "short",
+          "width": 3,
+          "height": 4,
+          "query": {
+            "expr": "sum(increase(storage_container_metrics_num_read_chunk{instance=~\"$datanode\"}[$__range]))",
+            "legend": "total ReadChunk"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p4",
+          "type": "stat",
+          "title": "Active gRPC Client Connections",
+          "description": "Open gRPC client transports across all selected DataNodes right now.",
+          "unit": "short",
+          "width": 3,
+          "height": 4,
+          "query": {
+            "expr": "sum(xceiver_server_grpc_metrics_active_client_connections{instance=~\"$datanode\"})",
+            "legend": "connections"
+          },
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "GetBlock Throughput",
+      "panels": [
+        {
+          "id": "p5",
+          "type": "timeseries",
+          "title": "Short-Circuit GetBlock Rate",
+          "description": "Domain-socket GetBlock operations per second per DataNode.",
+          "unit": "ops",
+          "width": 6,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum by (instance) (rate(storage_container_metrics_num_local_get_block{instance=~\"$datanode\"}[1m]))",
+              "legend": "short-circuit {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p6",
+          "type": "timeseries",
+          "title": "gRPC GetBlock Rate",
+          "description": "gRPC-only GetBlock operations per second per DataNode (total minus short-circuit).",
+          "unit": "ops",
+          "width": 6,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum by (instance) (rate(storage_container_metrics_num_get_block{instance=~\"$datanode\"}[1m])) - sum by (instance) (rate(storage_container_metrics_num_local_get_block{instance=~\"$datanode\"}[1m]))",
+              "legend": "gRPC {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "GetBlock Latency",
+      "panels": [
+        {
+          "id": "p7",
+          "type": "timeseries",
+          "title": "GetBlock Average Handler Latency (combined)",
+          "description": "Average GetBlock handler latency in nanoseconds per DataNode (gRPC + short-circuit combined); plotted as-is without rate().",
+          "unit": "ns",
+          "width": 4,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_latency_ns_get_block_avg_time{instance=~\"$datanode\"})",
+              "legend": "combined {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p8",
+          "type": "timeseries",
+          "title": "Short-Circuit GetBlock End-to-End Latency",
+          "description": "Average end-to-end latency in nanoseconds for short-circuit GetBlock per DataNode, including queue wait.",
+          "unit": "ns",
+          "width": 4,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_local_latency_ns_get_block_avg_time{instance=~\"$datanode\"})",
+              "legend": "sc e2e {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p9",
+          "type": "timeseries",
+          "title": "Short-Circuit GetBlock Queue Wait Latency",
+          "description": "Average time in nanoseconds a short-circuit GetBlock waited in the read executor queue before processing per DataNode.",
+          "unit": "ns",
+          "width": 4,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_local_in_queue_latency_ns_get_block_avg_time{instance=~\"$datanode\"})",
+              "legend": "sc queue {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "ReadChunk Throughput & Latency",
+      "panels": [
+        {
+          "id": "p10",
+          "type": "timeseries",
+          "title": "ReadChunk Rate",
+          "description": "ReadChunk operations per second per DataNode (gRPC reads and internal Ratis state-machine reads).",
+          "unit": "ops",
+          "width": 4,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum by (instance) (rate(storage_container_metrics_num_read_chunk{instance=~\"$datanode\"}[1m]))",
+              "legend": "ReadChunk ops {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p11",
+          "type": "timeseries",
+          "title": "ReadChunk Data Throughput",
+          "description": "Actual data bytes read by ReadChunk per second per DataNode \u2014 the primary read throughput metric.",
+          "unit": "Bps",
+          "width": 4,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum by (instance) (rate(storage_container_metrics_bytes_read_chunk{instance=~\"$datanode\"}[1m]))",
+              "legend": "ReadChunk bytes {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p12",
+          "type": "timeseries",
+          "title": "ReadChunk Average Handler Latency",
+          "description": "Average ReadChunk handler latency in nanoseconds per DataNode; plotted as-is without rate().",
+          "unit": "ns",
+          "width": 4,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_latency_ns_read_chunk_avg_time{instance=~\"$datanode\"})",
+              "legend": "ReadChunk latency {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "ReadBlock (Streaming) Throughput & Latency",
+      "panels": [
+        {
+          "id": "p13",
+          "type": "timeseries",
+          "title": "ReadBlock Data Throughput",
+          "description": "Streaming ReadBlock data bytes per second per DataNode (used by EC reconstruction and streaming reads).",
+          "unit": "Bps",
+          "width": 6,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum by (instance) (rate(storage_container_metrics_bytes_read_block{instance=~\"$datanode\"}[1m]))",
+              "legend": "ReadBlock bytes {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p14",
+          "type": "timeseries",
+          "title": "ReadBlock Average Latency (ms)",
+          "description": "Average ReadBlock latency per DataNode \u2014 NOTE: recorded in milliseconds despite the _ns suffix; do not compare with other latency_ns_* series.",
+          "unit": "ms",
+          "width": 6,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (storage_container_metrics_latency_ns_read_block_avg_time{instance=~\"$datanode\"})",
+              "legend": "ReadBlock latency ms {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Disk-Level Read IO",
+      "panels": [
+        {
+          "id": "p15",
+          "type": "timeseries",
+          "title": "Disk Read Throughput per DataNode",
+          "description": "Bytes read from all HDDS volumes per second aggregated per DataNode.",
+          "unit": "Bps",
+          "width": 4,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum by (instance) (rate(volume_io_stats_read_bytes{instance=~\"$datanode\"}[1m]))",
+              "legend": "disk read {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p16",
+          "type": "timeseries",
+          "title": "Disk Read IOPS per DataNode",
+          "description": "Read operations per second across all HDDS volumes aggregated per DataNode.",
+          "unit": "ops",
+          "width": 4,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum by (instance) (rate(volume_io_stats_read_op_count{instance=~\"$datanode\"}[1m]))",
+              "legend": "disk IOPS {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p17",
+          "type": "timeseries",
+          "title": "p99 Disk Read Latency per Volume",
+          "description": "p99 disk read latency in milliseconds per volume over a 60-second window \u2014 best metric for slow-disk detection; never averaged across volumes.",
+          "unit": "ms",
+          "width": 4,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance, storagedirectory) (volume_io_stats_read_latency60s99th_percentile_latency{instance=~\"$datanode\"})",
+              "legend": "p99 {{instance}} {{storagedirectory}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Read Executor Saturation",
+      "panels": [
+        {
+          "id": "p18",
+          "type": "timeseries",
+          "title": "Read Executor Thread Utilisation",
+          "description": "Active vs maximum read executor threads per DataNode; sustained active == max indicates saturation affecting both gRPC and short-circuit reads.",
+          "unit": "short",
+          "width": 6,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (xceiver_server_grpc_metrics_active_read_executor_threads{instance=~\"$datanode\"})",
+              "legend": "active {{instance}}"
+            },
+            {
+              "expr": "max by (instance) (xceiver_server_grpc_metrics_max_read_executor_threads{instance=~\"$datanode\"})",
+              "legend": "max {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p19",
+          "type": "timeseries",
+          "title": "Read Executor Queue Length",
+          "description": "Read requests waiting in the shared executor queue per DataNode \u2014 sustained non-zero means the read executor is saturated.",
+          "unit": "short",
+          "width": 6,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (xceiver_server_grpc_metrics_read_executor_queue_length{instance=~\"$datanode\"})",
+              "legend": "queue length {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": {
+            "setVariable": "datanode",
+            "fromLabel": "instance"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p20",
+          "type": "gauge",
+          "title": "Read Executor Thread Utilisation Ratio",
+          "description": "Ratio of active to maximum read executor threads per DataNode \u2014 values near 1 indicate saturation.",
+          "unit": "percentunit",
+          "width": 6,
+          "height": 4,
+          "query": {
+            "expr": "max by (instance) (xceiver_server_grpc_metrics_active_read_executor_threads{instance=~\"$datanode\"}) / max by (instance) (xceiver_server_grpc_metrics_max_read_executor_threads{instance=~\"$datanode\"})",
+            "legend": "utilisation {{instance}}"
+          },
+          "min": 0,
+          "max": 1,
+          "thresholds": [
+            {
+              "value": 0.8,
+              "color": "yellow"
+            },
+            {
+              "value": 0.95,
+              "color": "red"
+            }
+          ],
+          "note": null
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "kind": "missing",
+      "text": "Per-path (short-circuit vs gRPC) ReadChunk latency is unavailable: local_latency_ns exists only for GetBlock; short-circuit serves GetBlock only and the client reads chunk data directly from the file descriptor."
+    },
+    {
+      "kind": "missing",
+      "text": "Short-circuit data bytes are not exposed: the client reads chunk data directly from the file descriptor and those bytes appear in no DataNode metric \u2014 use bytes_read_chunk + bytes_read_block for gRPC data throughput."
+    },
+    {
+      "kind": "limitation",
+      "text": "latency_ns_read_block_avg_time is recorded in MILLISECONDS despite the _ns suffix \u2014 do not compare it with other latency_ns_* series which are in nanoseconds."
+    },
+    {
+      "kind": "idle",
+      "text": "Short-circuit metrics will be zero on an idle cluster or when no local client is reading via the domain socket path."
+    },
+    {
+      "kind": "missing",
+      "text": "Client-side read latency (container_client_metrics_read_chunk_latency): This metric is never fed on the read path \u2014 read commands bypass applyTransaction and the client quantiles are not populated."
+    },
+    {
+      "kind": "missing",
+      "text": "Short-circuit data bytes (bytes read via domain socket): Short-circuit serves GetBlock (metadata descriptor) only; the client reads chunk data directly from the file. Those bytes appear in no DataNode metric \u2014 not in bytes_read_chunk, not in volume_io_stats_read_bytes."
+    }
+  ]
+}

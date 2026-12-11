@@ -1,0 +1,586 @@
+{
+  "version": 1,
+  "title": "S3 Gateway: Requests, Errors & Latency",
+  "description": "Per-operation request rates, error rates, latency and throughput across all S3 Gateway instances.",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "variables": [
+    {
+      "name": "gateway",
+      "label": "instance",
+      "multi": true,
+      "includeAll": true,
+      "query": {
+        "metric": "s3_gateway_metrics_pending_operations",
+        "label": "instance"
+      }
+    }
+  ],
+  "sections": [
+    {
+      "title": "Overview",
+      "panels": [
+        {
+          "id": "p1",
+          "type": "stat",
+          "title": "Overall Error Rate",
+          "description": "Fraction of all S3 requests that failed across the main operations over the selected range.",
+          "unit": "percentunit",
+          "width": 3,
+          "height": 4,
+          "query": {
+            "expr": "(sum(increase(s3_gateway_metrics_create_key_failure[$__range])) + sum(increase(s3_gateway_metrics_get_key_failure[$__range])) + sum(increase(s3_gateway_metrics_head_key_failure[$__range])) + sum(increase(s3_gateway_metrics_delete_key_failure[$__range])) + sum(increase(s3_gateway_metrics_get_bucket_failure[$__range])) + sum(increase(s3_gateway_metrics_list_s3_buckets_failure[$__range]))) / ((sum(increase(s3_gateway_metrics_create_key_success[$__range])) + sum(increase(s3_gateway_metrics_get_key_success[$__range])) + sum(increase(s3_gateway_metrics_head_key_success[$__range])) + sum(increase(s3_gateway_metrics_delete_key_success[$__range])) + sum(increase(s3_gateway_metrics_get_bucket_success[$__range])) + sum(increase(s3_gateway_metrics_list_s3_buckets_success[$__range]))) + (sum(increase(s3_gateway_metrics_create_key_failure[$__range])) + sum(increase(s3_gateway_metrics_get_key_failure[$__range])) + sum(increase(s3_gateway_metrics_head_key_failure[$__range])) + sum(increase(s3_gateway_metrics_delete_key_failure[$__range])) + sum(increase(s3_gateway_metrics_get_bucket_failure[$__range])) + sum(increase(s3_gateway_metrics_list_s3_buckets_failure[$__range]))))"
+          },
+          "thresholds": [
+            {
+              "value": 0.01,
+              "color": "yellow"
+            },
+            {
+              "value": 0.05,
+              "color": "red"
+            }
+          ],
+          "note": null
+        },
+        {
+          "id": "p2",
+          "type": "stat",
+          "title": "Total PutObject Requests",
+          "description": "Total successful and failed PutObject requests over the selected time range.",
+          "unit": "short",
+          "width": 3,
+          "height": 4,
+          "query": {
+            "expr": "sum(increase(s3_gateway_metrics_create_key_success[$__range])) + sum(increase(s3_gateway_metrics_create_key_failure[$__range]))"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p3",
+          "type": "stat",
+          "title": "Total GetObject Requests",
+          "description": "Total successful and failed GetObject requests over the selected time range.",
+          "unit": "short",
+          "width": 3,
+          "height": 4,
+          "query": {
+            "expr": "sum(increase(s3_gateway_metrics_get_key_success[$__range])) + sum(increase(s3_gateway_metrics_get_key_failure[$__range]))"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p4",
+          "type": "stat",
+          "title": "Pending Operations",
+          "description": "Total S3 requests currently in flight across all gateway instances.",
+          "unit": "short",
+          "width": 3,
+          "height": 4,
+          "query": {
+            "expr": "sum(s3_gateway_metrics_pending_operations{instance=~\"$gateway\"})"
+          },
+          "thresholds": [
+            {
+              "value": 100,
+              "color": "yellow"
+            },
+            {
+              "value": 500,
+              "color": "red"
+            }
+          ],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Request Rates",
+      "panels": [
+        {
+          "id": "p5",
+          "type": "timeseries",
+          "title": "Request Rate by Operation (cluster total)",
+          "description": "Requests per second for each S3 operation summed across all gateways.",
+          "unit": "ops",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "label_replace(sum(rate(s3_gateway_metrics_create_key_success[1m])) + sum(rate(s3_gateway_metrics_create_key_failure[1m])), \"operation\", \"PutObject\", \"\", \"\") or label_replace(sum(rate(s3_gateway_metrics_get_key_success[1m])) + sum(rate(s3_gateway_metrics_get_key_failure[1m])), \"operation\", \"GetObject\", \"\", \"\") or label_replace(sum(rate(s3_gateway_metrics_head_key_success[1m])) + sum(rate(s3_gateway_metrics_head_key_failure[1m])), \"operation\", \"HeadObject\", \"\", \"\") or label_replace(sum(rate(s3_gateway_metrics_delete_key_success[1m])) + sum(rate(s3_gateway_metrics_delete_key_failure[1m])), \"operation\", \"DeleteObject\", \"\", \"\") or label_replace(sum(rate(s3_gateway_metrics_get_bucket_success[1m])) + sum(rate(s3_gateway_metrics_get_bucket_failure[1m])), \"operation\", \"ListObjects\", \"\", \"\") or label_replace(sum(rate(s3_gateway_metrics_list_s3_buckets_success[1m])) + sum(rate(s3_gateway_metrics_list_s3_buckets_failure[1m])), \"operation\", \"ListBuckets\", \"\", \"\")",
+              "legend": "{{operation}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p6",
+          "type": "timeseries",
+          "title": "Multipart & Copy Request Rates",
+          "description": "Rates for InitMultipartUpload, CompleteMultipartUpload, AbortMultipartUpload, and CopyObject across all gateways.",
+          "unit": "ops",
+          "width": 8,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum(rate(s3_gateway_metrics_init_multipart_upload_success[1m])) + sum(rate(s3_gateway_metrics_init_multipart_upload_failure[1m]))",
+              "legend": "InitMultipart"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_complete_multipart_upload_success[1m])) + sum(rate(s3_gateway_metrics_complete_multipart_upload_failure[1m]))",
+              "legend": "CompleteMultipart"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_abort_multipart_upload_success[1m])) + sum(rate(s3_gateway_metrics_abort_multipart_upload_failure[1m]))",
+              "legend": "AbortMultipart"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_copy_object_success[1m])) + sum(rate(s3_gateway_metrics_copy_object_failure[1m]))",
+              "legend": "CopyObject"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p7",
+          "type": "timeseries",
+          "title": "Pending Operations per Gateway",
+          "description": "Number of in-flight S3 requests on each gateway instance \u2014 a saturation signal.",
+          "unit": "short",
+          "width": 4,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "s3_gateway_metrics_pending_operations{instance=~\"$gateway\"}",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p8",
+          "type": "timeseries",
+          "title": "PutObject Rate per Gateway",
+          "description": "PutObject requests per second broken down by gateway instance.",
+          "unit": "ops",
+          "width": 6,
+          "height": 6,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum by (instance) (rate(s3_gateway_metrics_create_key_success{instance=~\"$gateway\"}[1m]) + rate(s3_gateway_metrics_create_key_failure{instance=~\"$gateway\"}[1m]))",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p9",
+          "type": "timeseries",
+          "title": "GetObject Rate per Gateway",
+          "description": "GetObject requests per second broken down by gateway instance.",
+          "unit": "ops",
+          "width": 6,
+          "height": 6,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum by (instance) (rate(s3_gateway_metrics_get_key_success{instance=~\"$gateway\"}[1m]) + rate(s3_gateway_metrics_get_key_failure{instance=~\"$gateway\"}[1m]))",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Error Rates",
+      "panels": [
+        {
+          "id": "p10",
+          "type": "timeseries",
+          "title": "Error Rate by Operation",
+          "description": "Fraction of requests that failed for each S3 operation over a 5-minute window.",
+          "unit": "percentunit",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum(rate(s3_gateway_metrics_create_key_failure[5m])) / (sum(rate(s3_gateway_metrics_create_key_success[5m])) + sum(rate(s3_gateway_metrics_create_key_failure[5m])))",
+              "legend": "PutObject"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_get_key_failure[5m])) / (sum(rate(s3_gateway_metrics_get_key_success[5m])) + sum(rate(s3_gateway_metrics_get_key_failure[5m])))",
+              "legend": "GetObject"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_head_key_failure[5m])) / (sum(rate(s3_gateway_metrics_head_key_success[5m])) + sum(rate(s3_gateway_metrics_head_key_failure[5m])))",
+              "legend": "HeadObject (incl 404)"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_delete_key_failure[5m])) / (sum(rate(s3_gateway_metrics_delete_key_success[5m])) + sum(rate(s3_gateway_metrics_delete_key_failure[5m])))",
+              "legend": "DeleteObject (incl 404)"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_get_bucket_failure[5m])) / (sum(rate(s3_gateway_metrics_get_bucket_success[5m])) + sum(rate(s3_gateway_metrics_get_bucket_failure[5m])))",
+              "legend": "ListObjects"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_copy_object_failure[5m])) / (sum(rate(s3_gateway_metrics_copy_object_success[5m])) + sum(rate(s3_gateway_metrics_copy_object_failure[5m])))",
+              "legend": "CopyObject"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p11",
+          "type": "gauge",
+          "title": "Overall Error Rate (gauge)",
+          "description": "Current overall S3 error fraction across main operations over a 5-minute window.",
+          "unit": "percentunit",
+          "width": 4,
+          "height": 4,
+          "query": {
+            "expr": "(sum(rate(s3_gateway_metrics_create_key_failure[5m])) + sum(rate(s3_gateway_metrics_get_key_failure[5m])) + sum(rate(s3_gateway_metrics_head_key_failure[5m])) + sum(rate(s3_gateway_metrics_delete_key_failure[5m])) + sum(rate(s3_gateway_metrics_get_bucket_failure[5m])) + sum(rate(s3_gateway_metrics_list_s3_buckets_failure[5m]))) / ((sum(rate(s3_gateway_metrics_create_key_success[5m])) + sum(rate(s3_gateway_metrics_get_key_success[5m])) + sum(rate(s3_gateway_metrics_head_key_success[5m])) + sum(rate(s3_gateway_metrics_delete_key_success[5m])) + sum(rate(s3_gateway_metrics_get_bucket_success[5m])) + sum(rate(s3_gateway_metrics_list_s3_buckets_success[5m]))) + (sum(rate(s3_gateway_metrics_create_key_failure[5m])) + sum(rate(s3_gateway_metrics_get_key_failure[5m])) + sum(rate(s3_gateway_metrics_head_key_failure[5m])) + sum(rate(s3_gateway_metrics_delete_key_failure[5m])) + sum(rate(s3_gateway_metrics_get_bucket_failure[5m])) + sum(rate(s3_gateway_metrics_list_s3_buckets_failure[5m]))))"
+          },
+          "min": 0,
+          "max": 0.2,
+          "thresholds": [
+            {
+              "value": 0.01,
+              "color": "yellow"
+            },
+            {
+              "value": 0.05,
+              "color": "red"
+            }
+          ],
+          "note": null
+        },
+        {
+          "id": "p12",
+          "type": "timeseries",
+          "title": "Multipart Error Rates",
+          "description": "Error fraction for InitMultipartUpload, CompleteMultipartUpload, and AbortMultipartUpload.",
+          "unit": "percentunit",
+          "width": 8,
+          "height": 6,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum(rate(s3_gateway_metrics_init_multipart_upload_failure[5m])) / (sum(rate(s3_gateway_metrics_init_multipart_upload_success[5m])) + sum(rate(s3_gateway_metrics_init_multipart_upload_failure[5m])))",
+              "legend": "InitMultipart"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_complete_multipart_upload_failure[5m])) / (sum(rate(s3_gateway_metrics_complete_multipart_upload_success[5m])) + sum(rate(s3_gateway_metrics_complete_multipart_upload_failure[5m])))",
+              "legend": "CompleteMultipart"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_abort_multipart_upload_failure[5m])) / (sum(rate(s3_gateway_metrics_abort_multipart_upload_success[5m])) + sum(rate(s3_gateway_metrics_abort_multipart_upload_failure[5m])))",
+              "legend": "AbortMultipart"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Latency",
+      "panels": [
+        {
+          "id": "p13",
+          "type": "timeseries",
+          "title": "Average Success Latency by Operation",
+          "description": "Weighted average success latency in nanoseconds per operation across all gateways.",
+          "unit": "ns",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum(rate(s3_gateway_metrics_get_key_success_latency_ns_num_ops[1m]) * s3_gateway_metrics_get_key_success_latency_ns_avg_time) / sum(rate(s3_gateway_metrics_get_key_success_latency_ns_num_ops[1m]))",
+              "legend": "GetObject"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_create_key_success_latency_ns_num_ops[1m]) * s3_gateway_metrics_create_key_success_latency_ns_avg_time) / sum(rate(s3_gateway_metrics_create_key_success_latency_ns_num_ops[1m]))",
+              "legend": "PutObject"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_head_key_success_latency_ns_num_ops[1m]) * s3_gateway_metrics_head_key_success_latency_ns_avg_time) / sum(rate(s3_gateway_metrics_head_key_success_latency_ns_num_ops[1m]))",
+              "legend": "HeadObject"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_delete_key_success_latency_ns_num_ops[1m]) * s3_gateway_metrics_delete_key_success_latency_ns_avg_time) / sum(rate(s3_gateway_metrics_delete_key_success_latency_ns_num_ops[1m]))",
+              "legend": "DeleteObject"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_get_bucket_success_latency_ns_num_ops[1m]) * s3_gateway_metrics_get_bucket_success_latency_ns_avg_time) / sum(rate(s3_gateway_metrics_get_bucket_success_latency_ns_num_ops[1m]))",
+              "legend": "ListObjects"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_copy_object_success_latency_ns_num_ops[1m]) * s3_gateway_metrics_copy_object_success_latency_ns_avg_time) / sum(rate(s3_gateway_metrics_copy_object_success_latency_ns_num_ops[1m]))",
+              "legend": "CopyObject"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p14",
+          "type": "timeseries",
+          "title": "GetObject p99 Latency per Gateway",
+          "description": "Rolling 60-second p99 GetObject success latency in nanoseconds per gateway \u2014 worst-node view.",
+          "unit": "ns",
+          "width": 6,
+          "height": 6,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (s3_gateway_metrics_get_key_success_latency_ns60s99th_percentile_time{instance=~\"$gateway\"})",
+              "legend": "p99 {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p15",
+          "type": "timeseries",
+          "title": "PutObject p99 Latency per Gateway",
+          "description": "Rolling 60-second p99 PutObject success latency in nanoseconds per gateway \u2014 worst-node view.",
+          "unit": "ns",
+          "width": 6,
+          "height": 6,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (s3_gateway_metrics_create_key_success_latency_ns60s99th_percentile_time{instance=~\"$gateway\"})",
+              "legend": "p99 {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p16",
+          "type": "timeseries",
+          "title": "GetObject Metadata Latency (OM lookup)",
+          "description": "Weighted average time from GET request start until response headers are built, isolating OM lookup from body transfer.",
+          "unit": "ns",
+          "width": 6,
+          "height": 6,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum(rate(s3_gateway_metrics_get_key_metadata_latency_ns_num_ops[1m]) * s3_gateway_metrics_get_key_metadata_latency_ns_avg_time) / sum(rate(s3_gateway_metrics_get_key_metadata_latency_ns_num_ops[1m]))",
+              "legend": "GetObject metadata latency"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p17",
+          "type": "timeseries",
+          "title": "PutObject Metadata Latency (OM create-key)",
+          "description": "Weighted average time from PutObject request start until the OM key is opened, isolating OM write latency from body streaming.",
+          "unit": "ns",
+          "width": 6,
+          "height": 6,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum(rate(s3_gateway_metrics_put_key_metadata_latency_ns_num_ops[1m]) * s3_gateway_metrics_put_key_metadata_latency_ns_avg_time) / sum(rate(s3_gateway_metrics_put_key_metadata_latency_ns_num_ops[1m]))",
+              "legend": "PutObject metadata latency"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p18",
+          "type": "timeseries",
+          "title": "Average Failure Latency by Operation",
+          "description": "Weighted average failure latency in nanoseconds \u2014 fast failures suggest auth rejects, slow ones suggest timeouts.",
+          "unit": "ns",
+          "width": 12,
+          "height": 6,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (s3_gateway_metrics_get_key_failure_latency_ns_avg_time{instance=~\"$gateway\"})",
+              "legend": "GetObject fail {{instance}}"
+            },
+            {
+              "expr": "max by (instance) (s3_gateway_metrics_create_key_failure_latency_ns_avg_time{instance=~\"$gateway\"})",
+              "legend": "PutObject fail {{instance}}"
+            },
+            {
+              "expr": "max by (instance) (s3_gateway_metrics_delete_key_failure_latency_ns_avg_time{instance=~\"$gateway\"})",
+              "legend": "DeleteObject fail {{instance}}"
+            },
+            {
+              "expr": "max by (instance) (s3_gateway_metrics_copy_object_failure_latency_ns_avg_time{instance=~\"$gateway\"})",
+              "legend": "CopyObject fail {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Throughput",
+      "panels": [
+        {
+          "id": "p19",
+          "type": "timeseries",
+          "title": "Download & Upload Throughput per Gateway",
+          "description": "GetObject download and PutObject upload bytes per second per gateway instance.",
+          "unit": "Bps",
+          "width": 8,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "label_replace(sum by (instance) (rate(s3_gateway_metrics_get_key_success_length{instance=~\"$gateway\"}[1m])), \"direction\", \"download\", \"\", \"\") or label_replace(sum by (instance) (rate(s3_gateway_metrics_put_key_success_length{instance=~\"$gateway\"}[1m])), \"direction\", \"upload\", \"\", \"\")",
+              "legend": "{{direction}} {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p20",
+          "type": "timeseries",
+          "title": "CopyObject Throughput",
+          "description": "Bytes per second copied by successful CopyObject and UploadPartCopy requests across all gateways.",
+          "unit": "Bps",
+          "width": 4,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum(rate(s3_gateway_metrics_copy_object_success_length[1m]))",
+              "legend": "CopyObject Bps"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p21",
+          "type": "timeseries",
+          "title": "ListObjects Key Count Rate",
+          "description": "Keys and common prefixes returned per second by ListObjects responses across all gateways.",
+          "unit": "ops",
+          "width": 6,
+          "height": 6,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum(rate(s3_gateway_metrics_list_key_count[1m]))",
+              "legend": "listed entries/s"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p22",
+          "type": "timeseries",
+          "title": "Cluster Download vs Upload Throughput",
+          "description": "Total download and upload bytes per second summed across all gateway instances.",
+          "unit": "Bps",
+          "width": 6,
+          "height": 6,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "sum(rate(s3_gateway_metrics_get_key_success_length[1m]))",
+              "legend": "download total"
+            },
+            {
+              "expr": "sum(rate(s3_gateway_metrics_put_key_success_length[1m]))",
+              "legend": "upload total"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "kind": "missing",
+      "text": "Per-operation HTTP status code breakdown (4xx vs 5xx) is not available in Prometheus metrics; use gateway access logs for status code analysis."
+    },
+    {
+      "kind": "limitation",
+      "text": "delete_key and head_key failure rates include 404s that S3 clients may treat as normal; interpret their error rates accordingly."
+    },
+    {
+      "kind": "limitation",
+      "text": "avg_time retains its last value while the gateway is idle, so a flat latency line on an idle cluster is not an incident."
+    },
+    {
+      "kind": "missing",
+      "text": "Per-operation error breakdown by HTTP status code (4xx vs 5xx): S3GatewayMetrics only counts success/failure totals per operation; HTTP status codes are not exposed as separate Prometheus series."
+    },
+    {
+      "kind": "missing",
+      "text": "put_object_acl success latency: PutObjectAcl is not implemented; every call is a failure so the success counter and success latency never update."
+    }
+  ]
+}

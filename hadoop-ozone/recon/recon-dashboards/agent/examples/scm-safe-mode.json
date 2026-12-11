@@ -1,0 +1,333 @@
+{
+  "version": 1,
+  "title": "SCM Safe Mode",
+  "description": "Track which safe-mode rules are satisfied and how many datanodes have registered so SCM can exit safe mode.",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "variables": [
+    {
+      "name": "scm",
+      "label": "instance",
+      "multi": true,
+      "includeAll": true,
+      "query": {
+        "metric": "safe_mode_metrics_scm_in_safe_mode",
+        "label": "instance"
+      }
+    }
+  ],
+  "sections": [
+    {
+      "title": "Overview",
+      "panels": [
+        {
+          "id": "p1",
+          "type": "stat",
+          "title": "SCM In Safe Mode",
+          "description": "1 means SCM is still in safe mode; 0 means it has exited.",
+          "unit": "short",
+          "width": 6,
+          "height": 4,
+          "query": {
+            "expr": "max by (instance) (safe_mode_metrics_scm_in_safe_mode{instance=~\"$scm\"})"
+          },
+          "thresholds": [
+            {
+              "value": 1,
+              "color": "red"
+            },
+            {
+              "value": 0,
+              "color": "green"
+            }
+          ],
+          "note": null
+        },
+        {
+          "id": "p2",
+          "type": "stat",
+          "title": "Safe Mode Exit Duration",
+          "description": "Wall-clock time SCM spent in safe mode on its last exit; stays 0 until SCM has exited at least once.",
+          "unit": "ms",
+          "width": 6,
+          "height": 4,
+          "query": {
+            "expr": "max by (instance) (safe_mode_metrics_scm_safe_mode_exit_duration_ms{instance=~\"$scm\"})"
+          },
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p3",
+          "type": "gauge",
+          "title": "Datanode Registration Progress",
+          "description": "Fraction of required datanodes that have registered with SCM so far (reaches 1 when the rule is satisfied).",
+          "unit": "percentunit",
+          "width": 6,
+          "height": 4,
+          "query": {
+            "expr": "max by (instance) (safe_mode_metrics_current_registered_datanodes_count{instance=~\"$scm\"}) / max by (instance) (safe_mode_metrics_num_required_datanodes_threshold{instance=~\"$scm\"})"
+          },
+          "min": 0,
+          "max": 1,
+          "thresholds": [
+            {
+              "value": 1,
+              "color": "green"
+            },
+            {
+              "value": 0.5,
+              "color": "yellow"
+            },
+            {
+              "value": 0,
+              "color": "red"
+            }
+          ],
+          "note": null
+        },
+        {
+          "id": "p4",
+          "type": "stat",
+          "title": "Registered Datanodes",
+          "description": "Current count of datanodes that have registered with SCM during safe mode.",
+          "unit": "short",
+          "width": 6,
+          "height": 4,
+          "query": {
+            "expr": "max by (instance) (safe_mode_metrics_current_registered_datanodes_count{instance=~\"$scm\"})"
+          },
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Rule 1 \u2013 Datanode Registration",
+      "panels": [
+        {
+          "id": "p5",
+          "type": "timeseries",
+          "title": "Registered Datanodes vs Threshold",
+          "description": "Current registered datanode count plotted alongside the required threshold to show rule progress.",
+          "unit": "short",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (safe_mode_metrics_current_registered_datanodes_count{instance=~\"$scm\"})",
+              "legend": "Registered {{instance}}"
+            },
+            {
+              "expr": "max by (instance) (safe_mode_metrics_num_required_datanodes_threshold{instance=~\"$scm\"})",
+              "legend": "Threshold {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Rule 2 \u2013 Ratis Container One-Replica",
+      "panels": [
+        {
+          "id": "p6",
+          "type": "timeseries",
+          "title": "Ratis Containers with One Replica vs Threshold",
+          "description": "Ratis containers with at least one replica reported so far, compared to the threshold required to satisfy this rule.",
+          "unit": "short",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (safe_mode_metrics_current_containers_with_one_replica_reported_count{instance=~\"$scm\"})",
+              "legend": "Current {{instance}}"
+            },
+            {
+              "expr": "max by (instance) (safe_mode_metrics_num_container_with_one_replica_reported_threshold{instance=~\"$scm\"})",
+              "legend": "Threshold {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p7",
+          "type": "timeseries",
+          "title": "Ratis Container Rule Refresh Duration",
+          "description": "Duration of the last incremental Ratis container rule refresh; spikes indicate slow rule evaluation.",
+          "unit": "ms",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (safe_mode_metrics_last_ratis_container_safe_mode_rule_refresh_duration_ms{instance=~\"$scm\"})",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Rule 3 \u2013 EC Container Data-Replica",
+      "panels": [
+        {
+          "id": "p8",
+          "type": "timeseries",
+          "title": "EC Containers with Data Replicas vs Threshold",
+          "description": "EC containers that have reached their minimum data-replica count so far, compared to the threshold for this rule.",
+          "unit": "short",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (safe_mode_metrics_current_containers_with_ec_data_replica_reported_count{instance=~\"$scm\"})",
+              "legend": "Current {{instance}}"
+            },
+            {
+              "expr": "max by (instance) (safe_mode_metrics_num_container_with_ec_data_replica_reported_threshold{instance=~\"$scm\"})",
+              "legend": "Threshold {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        },
+        {
+          "id": "p9",
+          "type": "timeseries",
+          "title": "EC Container Rule Refresh Duration",
+          "description": "Duration of the last incremental EC container rule refresh; spikes indicate slow rule evaluation.",
+          "unit": "ms",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (safe_mode_metrics_last_ec_container_safe_mode_rule_refresh_duration_ms{instance=~\"$scm\"})",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Rule 4 \u2013 Healthy Pipelines",
+      "panels": [
+        {
+          "id": "p10",
+          "type": "timeseries",
+          "title": "Healthy Pipelines vs Threshold",
+          "description": "Number of healthy pipelines counted by the safe-mode rule so far, compared to the required threshold.",
+          "unit": "short",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (safe_mode_metrics_current_healthy_pipelines_count{instance=~\"$scm\"})",
+              "legend": "Current {{instance}}"
+            },
+            {
+              "expr": "max by (instance) (safe_mode_metrics_num_healthy_pipelines_threshold{instance=~\"$scm\"})",
+              "legend": "Threshold {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Rule 5 \u2013 One-Replica Pipelines",
+      "panels": [
+        {
+          "id": "p11",
+          "type": "timeseries",
+          "title": "Pipelines with At Least One Replica vs Threshold",
+          "description": "Pipelines with at least one replica reported so far, compared to the threshold required to satisfy this rule.",
+          "unit": "short",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "max by (instance) (safe_mode_metrics_current_pipelines_with_atleast_one_replica_reported_count{instance=~\"$scm\"})",
+              "legend": "Current {{instance}}"
+            },
+            {
+              "expr": "max by (instance) (safe_mode_metrics_num_pipelines_with_atleast_one_replica_reported_threshold{instance=~\"$scm\"})",
+              "legend": "Threshold {{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    },
+    {
+      "title": "Rule Evaluation Health",
+      "panels": [
+        {
+          "id": "p12",
+          "type": "timeseries",
+          "title": "Container Safe Mode Rule Refresh Rate",
+          "description": "Rate of container safe-mode rule evaluations per second; confirms the rule is being actively evaluated.",
+          "unit": "ops",
+          "width": 12,
+          "height": 8,
+          "stack": false,
+          "queries": [
+            {
+              "expr": "rate(safe_mode_metrics_num_container_safe_mode_rule_refreshes{instance=~\"$scm\"}[1m])",
+              "legend": "{{instance}}"
+            }
+          ],
+          "repeatBy": null,
+          "onClick": null,
+          "thresholds": [],
+          "note": null
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "kind": "limitation",
+      "text": "All current_*_count metrics are progress counters that only grow during safe mode and reset to 0 on SCM restart; they are plotted as-is (no rate) alongside their matching threshold gauges."
+    },
+    {
+      "kind": "limitation",
+      "text": "safe_mode_metrics_scm_safe_mode_exit_duration_ms stays 0 until SCM has exited safe mode at least once after its current start."
+    },
+    {
+      "kind": "idle",
+      "text": "The cluster was idle during probing so all metrics may show flat or zero values; that is expected and does not mean the metrics are broken."
+    }
+  ]
+}
